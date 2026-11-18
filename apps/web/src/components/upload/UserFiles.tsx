@@ -6,11 +6,16 @@ import { shareIdFor } from '../../lib/upload-task';
 import { fetchFiles } from '../../lib/files';
 import { copyLink } from './TaskRow';
 import { CloseIcon, GridIcon, ListIcon, SearchIcon, TrashIcon } from './icons';
+import { BulkDeleteButton, BulkDeleteToggle, DELETE_MODE } from './BulkDelete';
 import FileThumb from './FileThumb';
 import ShareLinks from './ShareLinks';
 import { useDeleteFile } from './useDeleteFile';
 import { useAsyncAction } from '../../hooks/useAsyncAction';
 import { useStoredState } from '../../hooks/useStoredState';
+import { useSelection } from '../../hooks/useSelection';
+import Checkbox from '../selection/Checkbox';
+import SelectAll from '../selection/SelectAll';
+import SelectionBar from '../selection/SelectionBar';
 import SortMenu, { type SortValue } from '../SortMenu';
 import { DEFAULT_FILE_SORT, FILE_SORT_OPTIONS, fileCategory, groupByCategory, sortFiles, type FileSortKey } from '../../lib/file-sort';
 
@@ -35,6 +40,8 @@ export default function UserFiles({ initial, limit }: { initial: FilePage | null
 	const [query, setQuery] = useState('');
 	const [sort, setSort] = useStoredState('userFiles.sort', DEFAULT_FILE_SORT, isFileSort);
 	const [view, setView] = useStoredState<View>('userFiles.view', 'grid', isView);
+	// Bulk actions: a toolbar toggle turns on checkboxes for its mode (delete for now, albums later).
+	const selection = useSelection();
 
 	const { trigger: load, isPending: loading, isError: failed } = useAsyncAction({
 		triggerFn: fetchFiles,
@@ -74,6 +81,10 @@ export default function UserFiles({ initial, limit }: { initial: FilePage | null
 					file={file}
 					origin={origin}
 					view={activeView}
+					selecting={selection.active}
+					selected={selection.isSelected(file.id)}
+					canSelect={!selection.atMax}
+					onToggle={() => selection.toggle(file.id)}
 					onDeleted={() => setFiles((prev) => prev.filter((f) => f.id !== file.id))}
 				/>
 			))}
@@ -81,7 +92,7 @@ export default function UserFiles({ initial, limit }: { initial: FilePage | null
 	);
 
 	return (
-		<section className="mt-8 flex flex-col gap-3">
+		<section className={`mt-8 flex flex-col gap-3 ${selection.count > 0 ? 'pb-20' : ''}`}>
 			<div className="flex flex-wrap items-center justify-between gap-3">
 				<h2 className="text-title">{limit ? 'Recent uploads' : 'Your files'}</h2>
 				{showTools && (
@@ -113,9 +124,11 @@ export default function UserFiles({ initial, limit }: { initial: FilePage | null
 						>
 							{view === 'grid' ? <ListIcon /> : <GridIcon />}
 						</button>
+						<BulkDeleteToggle selection={selection} />
 					</div>
 				)}
 			</div>
+			<SelectAll selection={selection} ids={sorted.map((f) => f.id)} />
 			{sorted.length === 0 && needle ? (
 				<p className="card p-6 text-center text-sm text-on-surface-variant">
 					No files match “{query.trim()}”.{cursor && ' Only the files loaded so far were searched; load more to search further.'}
@@ -143,6 +156,7 @@ export default function UserFiles({ initial, limit }: { initial: FilePage | null
 					View all uploads →
 				</a>
 			)}
+			<SelectionBar selection={selection}>{selection.mode === DELETE_MODE && <BulkDeleteButton selection={selection} />}</SelectionBar>
 		</section>
 	);
 }
@@ -155,21 +169,53 @@ function FileList({ view, children }: { view: View; children: ReactNode }) {
 	);
 }
 
-function FileRow({ file, origin, view, onDeleted }: { file: UserFile; origin: string; view: View; onDeleted: () => void }) {
+type FileRowProps = {
+	file: UserFile;
+	origin: string;
+	view: View;
+	selecting?: boolean;
+	selected?: boolean;
+	// False once the cap is reached: only selected rows can still be toggled (off).
+	canSelect?: boolean;
+	onToggle?: () => void;
+	onDeleted: () => void;
+};
+
+function FileRow({ file, origin, view, selecting = false, selected = false, canSelect = true, onToggle, onDeleted }: FileRowProps) {
 	const { remove, deleting, error } = useDeleteFile(file.id, file.filename, onDeleted);
 	const isVideo = file.contentType?.startsWith('video/') ?? false;
 	const link = `${origin}/f/${file.id}`;
+	const disabled = !selected && !canSelect;
+	// In selection mode the whole row toggles; links and actions are hidden so a tap can't navigate away.
+	const select = selecting ? { onClick: () => !disabled && onToggle?.(), 'aria-selected': selected } : {};
+	const checkbox = selecting && (
+		<Checkbox
+			checked={selected}
+			disabled={disabled}
+			onChange={() => onToggle?.()}
+			onClick={(e) => e.stopPropagation()}
+			aria-label={`Select ${file.filename}`}
+		/>
+	);
+	const name = selecting ? (
+		<span className="truncate text-sm font-medium text-on-surface">{file.filename}</span>
+	) : (
+		<a href={link} target="_blank" rel="noreferrer" className="truncate text-sm font-medium text-on-surface hover:underline">
+			{file.filename}
+		</a>
+	);
 
 	if (view === 'list') {
 		return (
-			<li className="flex min-w-0 items-center gap-3 px-3 py-2 transition-colors hover:bg-surface-container-high">
+			<li
+				className={`flex min-w-0 items-center gap-3 px-3 py-2 transition-colors hover:bg-surface-container-high ${selecting ? (disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer') : ''} ${selected ? 'bg-secondary-container/60' : ''}`}
+				{...select}
+			>
 				<div className="w-16 shrink-0 sm:w-20">
 					<FileThumb url={file.thumbnailUrl} isVideo={isVideo} />
 				</div>
 				<div className="flex min-w-0 flex-1 flex-col gap-0.5">
-					<a href={link} target="_blank" rel="noreferrer" className="truncate text-sm font-medium text-on-surface hover:underline">
-						{file.filename}
-					</a>
+					{name}
 					{error ? (
 						<span className="truncate text-xs text-error">{error}</span>
 					) : (
@@ -179,32 +225,41 @@ function FileRow({ file, origin, view, onDeleted }: { file: UserFile; origin: st
 						</span>
 					)}
 				</div>
-				<div className="flex shrink-0 items-center gap-1">
-					<button type="button" className="btn btn-tonal btn-sm" onClick={() => copyLink(link)}>
-						Copy
-					</button>
-					<span className="hidden sm:contents">
-						<ShareLinks link={link} />
-					</span>
-					<button type="button" className="icon-btn icon-btn-sm hover:text-error" aria-label="Delete" disabled={deleting} onClick={remove}>
-						<TrashIcon />
-					</button>
-				</div>
+				{!selecting && (
+					<div className="flex shrink-0 items-center gap-1">
+						<button type="button" className="btn btn-tonal btn-sm" onClick={() => copyLink(link)}>
+							Copy
+						</button>
+						<span className="hidden sm:contents">
+							<ShareLinks link={link} />
+						</span>
+						<button type="button" className="icon-btn icon-btn-sm hover:text-error" aria-label="Delete" disabled={deleting} onClick={remove}>
+							<TrashIcon />
+						</button>
+					</div>
+				)}
+				{checkbox}
 			</li>
 		);
 	}
 
 	return (
-		<li className="card flex min-w-0 flex-col p-2 transition-colors hover:bg-surface-container-high">
+		<li
+			className={`card relative flex min-w-0 flex-col p-2 transition-colors hover:bg-surface-container-high ${selecting ? (disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer') : ''} ${selected ? 'bg-secondary-container outline-2 outline-primary hover:bg-secondary-container' : ''}`}
+			{...select}
+		>
+			{selecting && <span className="absolute top-4 right-4 z-10 flex">{checkbox}</span>}
 			<FileThumb url={file.thumbnailUrl} isVideo={isVideo} />
 			<div className="flex min-w-0 flex-1 flex-col gap-2 px-2 pt-3 pb-1">
 				<div className="flex items-center justify-between gap-3">
 					<span className="min-w-0 flex-1 truncate text-sm font-medium text-on-surface">{file.filename}</span>
-					<div className="-mr-1 flex shrink-0 items-center">
-						<button type="button" className="icon-btn icon-btn-sm hover:text-error" aria-label="Delete" disabled={deleting} onClick={remove}>
-							<TrashIcon />
-						</button>
-					</div>
+					{!selecting && (
+						<div className="-mr-1 flex shrink-0 items-center">
+							<button type="button" className="icon-btn icon-btn-sm hover:text-error" aria-label="Delete" disabled={deleting} onClick={remove}>
+								<TrashIcon />
+							</button>
+						</div>
+					)}
 				</div>
 				<div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
 					{error ? (
@@ -216,15 +271,19 @@ function FileRow({ file, origin, view, onDeleted }: { file: UserFile; origin: st
 						<span className="shrink-0 text-xs text-on-surface-variant">Expires {new Date(file.expiresAt).toLocaleDateString()}</span>
 					)}
 				</div>
-				<a href={link} target="_blank" rel="noreferrer" className="truncate text-xs text-primary hover:underline">
-					{link}
-				</a>
-				<div className="flex flex-wrap items-center gap-1">
-					<button type="button" className="btn btn-tonal btn-sm" onClick={() => copyLink(link)}>
-						Copy
-					</button>
-					<ShareLinks link={link} />
-				</div>
+				{!selecting && (
+					<>
+						<a href={link} target="_blank" rel="noreferrer" className="truncate text-xs text-primary hover:underline">
+							{link}
+						</a>
+						<div className="flex flex-wrap items-center gap-1">
+							<button type="button" className="btn btn-tonal btn-sm" onClick={() => copyLink(link)}>
+								Copy
+							</button>
+							<ShareLinks link={link} />
+						</div>
+					</>
+				)}
 			</div>
 		</li>
 	);
