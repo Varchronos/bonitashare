@@ -30,6 +30,12 @@ export enum FileStatus {
   failed = 'failed'
 }
 
+// Files: public is anyone with the link, private is the owner only (an email allowlist comes later).
+export type FileVisibility = 'public' | 'private'
+// Albums: unlisted is anyone with the link; listed also shows on the /public feed.
+// paywalled is reserved for paid albums (the paywall table comes later).
+export type AlbumVisibility = 'private' | 'unlisted' | 'listed' | 'paywalled'
+
 export type FileItem = {
   id: string
   ownerId: string | null
@@ -38,7 +44,7 @@ export type FileItem = {
   filename: string
   contentType: string
   sizeBytes: number
-  isPublic: boolean
+  visibility: FileVisibility
   fileStatus: FileStatus
   createdAt: Date
   expiresAt: Date | null
@@ -50,7 +56,7 @@ export type UserFile = {
   filename: string
   contentType: string | null
   sizeBytes: number
-  isPublic: boolean
+  visibility: FileVisibility
   // Null until the worker has made one, or for files that don't get thumbnails.
   thumbnailUrl: string | null
   uploadedAt: string

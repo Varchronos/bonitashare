@@ -1,5 +1,12 @@
 import { pgTable, text, uuid, bigint, boolean, timestamp, integer, primaryKey, index, uniqueIndex, varchar, check } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
+import { oneOf } from './checks.js';
+
+// Files: public is anyone with the link; private is the owner only (an email allowlist comes later).
+export const FILE_VISIBILITIES = ['public', 'private'] as const;
+// Albums: unlisted is anyone with the link, listed also shows on the /public feed.
+// paywalled is reserved for paid albums; its paywall table comes later, so nothing sets it yet.
+export const ALBUM_VISIBILITIES = ['private', 'unlisted', 'listed', 'paywalled'] as const;
 
 export const users = pgTable('users', {
     id: uuid('id').primaryKey().defaultRandom(),
@@ -63,7 +70,7 @@ export const files = pgTable('files', {
     filename: text('filename').notNull(),
     contentType: text('content_type'),
     sizeBytes: bigint('size_bytes', { mode: 'number' }).notNull(),
-    isPublic: boolean('is_public').notNull().default(true),
+    visibility: text('visibility', { enum: FILE_VISIBILITIES }).notNull().default('public'),
     fileStatus: text('file_status', { enum: ['pending', 'uploading', 'uploaded', 'failed'] }).notNull().default('pending'),
     // When the last byte landed — createdAt is when the upload started, which can be hours earlier.
     uploadedAt: timestamp('uploaded_at', { withTimezone: true }),
@@ -73,6 +80,7 @@ export const files = pgTable('files', {
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     expiresAt: timestamp('expires_at', { withTimezone: true })
 }, (table) => [
+    check('files_visibility_valid', oneOf(table.visibility, FILE_VISIBILITIES)),
     index('files_expires_at_idx').on(table.expiresAt).where(sql`${table.expiresAt} IS NOT NULL`),
     // Backs the reconcile sweep, which only ever looks for uploaded files still awaiting processing.
     index('files_unprocessed_idx').on(table.uploadedAt).where(sql`${table.fileStatus} = 'uploaded' AND ${table.processingStatus} = 'pending'`),
@@ -111,13 +119,22 @@ export const fileDeletions = pgTable('file_deletions', {
     index('file_deletions_purge_after_idx').on(table.purgeAfter),
 ]);
 
+// Only signed-in users make albums, so every album has an owner and goes with their account.
 export const albums = pgTable('albums', {
-    id: text('id').primaryKey(),
-    ownerId: uuid('owner_id').references(() => users.id, { onDelete: 'set null' }),
+    id: text('id').primaryKey(), // short random link id, same scheme as files
+    ownerId: uuid('owner_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
     title: text('title').notNull(),
     desc: text('desc'),
+    visibility: text('visibility', { enum: ALBUM_VISIBILITIES }).notNull().default('unlisted'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-});
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+    check('albums_visibility_valid', oneOf(table.visibility, ALBUM_VISIBILITIES)),
+    // Backs the owner's newest-first list of albums.
+    index('albums_owner_created_idx').on(table.ownerId, table.createdAt.desc()),
+    // Backs the /public feed, which only ever reads listed albums newest first.
+    index('albums_listed_created_idx').on(table.createdAt.desc(), table.id.desc()).where(sql`${table.visibility} = 'listed'`),
+]);
 
 // Other people's files and albums a signed-in user has opened, for the homepage's "Shared with you".
 // Signed-in users only: anonymous visits stay in the browser's IndexedDB and come up here at signup.
@@ -137,16 +154,21 @@ export const artifactVisits = pgTable('artifact_visits', {
     index('artifact_visits_user_visited_idx').on(table.userId, table.visitedAt.desc()),
 ]);
 
-// join table modeling many-to-many relationship between albums and files
-// one album has many files and one file can be in many albums.
+// Which files are in which album: one album has many files and one file can be in many albums.
+// Deleting a file removes its rows here at once (a restore doesn't bring them back); a takedown keeps
+// them, so the album shows a placeholder and the file returns if the takedown is reversed.
 export const albumFiles = pgTable('album_files', {
     albumId: text('album_id').notNull().references(() => albums.id, { onDelete: 'cascade' }),
     fileId: text('file_id').notNull().references(() => files.id, { onDelete: 'cascade' }),
     position: integer('position').notNull().default(0),
     addedAt: timestamp('added_at', { withTimezone: true }).notNull().defaultNow(),
-}, (table) => [{
-    pk: primaryKey({ columns: [table.albumId, table.fileId] }),
-}]);
+}, (table) => [
+    primaryKey({ columns: [table.albumId, table.fileId] }),
+    // Backs reading an album's files in order.
+    index('album_files_album_position_idx').on(table.albumId, table.position),
+    // Backs removing a deleted file from every album, and the cascade when a file is purged.
+    index('album_files_file_idx').on(table.fileId),
+]);
 
 
 // Added ahead of the AI summarization phase — status lets the frontend know

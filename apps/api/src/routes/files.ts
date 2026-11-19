@@ -2,7 +2,7 @@ import type { FastifyPluginAsync } from 'fastify';
 import { MAX_BULK_DELETE, quotaMessages, type ApiResponse, type BulkDeleted, type DeletedFile, type FilePage, type IncompleteUpload } from '@bonitashare/shared-types';
 import { and, desc, eq, gt, inArray, isNull, or, sql } from 'drizzle-orm';
 import { db } from '@/db/client.js';
-import { fileDeletions, fileTakedowns, fileVideos, files, notDeleted } from '@bonitashare/core/db';
+import { albumFiles, fileDeletions, fileTakedowns, fileVideos, files, notDeleted } from '@bonitashare/core/db';
 import { TRANSCODE_HLS_JOB, restoreTranscodeJobId } from '@bonitashare/core/queue';
 import { thumbUrl } from '@/storage/client.js';
 import { videoProcessingQueue } from '@/queue/client.js';
@@ -83,12 +83,16 @@ async function listIncomplete(userId: string): Promise<IncompleteUpload[]> {
 // file, so there's nothing to keep it for. LEAST skips the NULL of a file that never expires, and an
 // already-expired file gets a purge_after in the past, so the next sweep removes it.
 // Deleting twice keeps the first window rather than extending it.
+// Deleting also takes the files out of every album, for good: a restore doesn't put them back.
 async function softDelete(toDelete: { id: string; expiresAt: Date | null }[]) {
     if (toDelete.length === 0) return;
-    await db
-        .insert(fileDeletions)
-        .values(toDelete.map((file) => ({ fileId: file.id, purgeAfter: sql`least(now() + ${RESTORE_WINDOW}, ${file.expiresAt}::timestamptz)` })))
-        .onConflictDoNothing();
+    await db.transaction(async (tx) => {
+        await tx
+            .insert(fileDeletions)
+            .values(toDelete.map((file) => ({ fileId: file.id, purgeAfter: sql`least(now() + ${RESTORE_WINDOW}, ${file.expiresAt}::timestamptz)` })))
+            .onConflictDoNothing();
+        await tx.delete(albumFiles).where(inArray(albumFiles.fileId, toDelete.map((file) => file.id)));
+    });
 }
 
 const fileRoutes: FastifyPluginAsync = async (fastify) => {
@@ -113,7 +117,7 @@ const fileRoutes: FastifyPluginAsync = async (fastify) => {
                 filename: files.filename,
                 contentType: files.contentType,
                 sizeBytes: files.sizeBytes,
-                isPublic: files.isPublic,
+                visibility: files.visibility,
                 thumbKey: files.thumbKey,
                 expiresAt: files.expiresAt,
                 uploadedAt: files.uploadedAt,
