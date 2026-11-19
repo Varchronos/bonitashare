@@ -24,6 +24,13 @@ export function useSelection() {
 			else if (next.size < max) next.add(id);
 			return next;
 		});
+	// Drops ids from the selection, e.g. once an action has handled them; the mode stays on.
+	const deselect = (ids: string[]) =>
+		setSelected((prev) => {
+			const next = new Set(prev);
+			for (const id of ids) next.delete(id);
+			return next;
+		});
 	// "All" is the first `max` of `ids`, in the order given (the order the list shows).
 	const allSelected = (ids: string[]) => {
 		const capped = ids.slice(0, max);
@@ -43,6 +50,7 @@ export function useSelection() {
 		start,
 		exit,
 		toggle,
+		deselect,
 		allSelected,
 		toggleAll,
 	};

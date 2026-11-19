@@ -156,7 +156,7 @@ export default function UserFiles({ initial, limit }: { initial: FilePage | null
 					View all uploads →
 				</a>
 			)}
-			<SelectionBar selection={selection}>{selection.mode === DELETE_MODE && <BulkDeleteButton selection={selection} />}</SelectionBar>
+			<SelectionBar selection={selection}>{selection.mode === DELETE_MODE && <BulkDeleteButton selection={selection} onDeleted={(ids) => setFiles((prev) => prev.filter((f) => !ids.includes(f.id)))} />}</SelectionBar>
 		</section>
 	);
 }

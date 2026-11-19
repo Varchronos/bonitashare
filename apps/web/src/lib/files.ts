@@ -1,4 +1,4 @@
-import type { ApiResponse, DeletedFile, FilePage, IncompleteUpload } from '@bonitashare/shared-types';
+import type { ApiResponse, BulkDeleted, DeletedFile, FilePage, IncompleteUpload } from '@bonitashare/shared-types';
 
 // Server-to-server during render, like lib/usage.ts, so the first page of the user's files is in the
 // first HTML. Null if the API couldn't answer — the list then loads from the browser instead.
@@ -40,6 +40,19 @@ async function send(path: string, method: string, fallbackError: string): Promis
 
 export const deleteFile = (id: string) =>
 	send(`/api/v1/files/${encodeURIComponent(id)}`, 'DELETE', "Couldn't delete the file.");
+
+// Browser side, through the pages/api/v1/files/bulk-delete proxy. Resolves to the ids now deleted;
+// any left out weren't deletable (gone already, say) and stay as they were.
+export async function bulkDeleteFiles(ids: string[]): Promise<string[]> {
+	const res = await fetch('/api/v1/files/bulk-delete', {
+		method: 'POST',
+		headers: { 'content-type': 'application/json' },
+		body: JSON.stringify({ ids }),
+	});
+	const body = (await res.json().catch(() => null)) as ApiResponse<BulkDeleted> | null;
+	if (!body?.data) throw new Error(body?.error?.message ?? "Couldn't delete the files.");
+	return body.data.deleted;
+}
 
 export const restoreFile = (id: string) =>
 	send(`/api/v1/files/${encodeURIComponent(id)}/restore`, 'POST', "Couldn't restore the file.");

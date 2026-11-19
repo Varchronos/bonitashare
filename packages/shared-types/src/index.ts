@@ -88,6 +88,15 @@ export type DeletedFile = {
   purgeAfter: string
 }
 
+// POST /files/bulk-delete takes at most this many ids at once.
+export const MAX_BULK_DELETE = 100
+
+// POST /files/bulk-delete: the ids that are now deleted. Ids missing from it weren't the caller's
+// to delete (not found, someone else's, unfinished, taken down).
+export type BulkDeleted = {
+  deleted: string[]
+}
+
 // GET /visits: an artifact (another user's file or album) a signed-in user has opened, newest first.
 // Anonymous users keep the same list in IndexedDB instead (apps/web/src/lib/recent-visits.ts).
 // Only files for now: albums join this union once they have pages to visit.

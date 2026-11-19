@@ -1,10 +1,13 @@
+import { useState } from 'react';
+import { MAX_BULK_DELETE } from '@bonitashare/shared-types';
 import type { Selection } from '../../hooks/useSelection';
+import { useAsyncAction } from '../../hooks/useAsyncAction';
+import { bulkDeleteFiles } from '../../lib/files';
+import { refreshUsage } from '../../store/usage-store';
 import SelectionToggle from '../selection/SelectionToggle';
 import { TrashIcon } from './icons';
 
 export const DELETE_MODE = 'delete';
-// The most files one bulk delete takes.
-export const MAX_BULK_DELETE = 100;
 
 // The toolbar trash button that turns on selecting files to delete.
 export function BulkDeleteToggle({ selection }: { selection: Selection }) {
@@ -20,14 +23,46 @@ export function BulkDeleteToggle({ selection }: { selection: Selection }) {
 	);
 }
 
-// The delete action for the selection bar.
-export function BulkDeleteButton({ selection }: { selection: Selection }) {
-	// TODO: call the bulk delete API with [...selection.selected], then drop them from the list.
-	const remove = () => {};
+// The delete action for the selection bar: asks first, then soft-deletes the selection and hands the
+// deleted ids back to the list to drop. Files the server skipped stay selected, with a note saying so.
+export function BulkDeleteButton({ selection, onDeleted }: { selection: Selection; onDeleted: (ids: string[]) => void }) {
+	const [skipped, setSkipped] = useState(0);
+	const action = useAsyncAction({
+		triggerFn: bulkDeleteFiles,
+		onSuccess: (deleted, requested) => {
+			onDeleted(deleted);
+			if (deleted.length > 0) refreshUsage();
+			const left = requested.length - deleted.length;
+			if (left === 0) {
+				selection.exit();
+				return;
+			}
+			selection.deselect(deleted);
+			setSkipped(left);
+		},
+	});
+
+	const count = selection.count;
+	const noun = count === 1 ? 'file' : 'files';
+	function remove() {
+		if (action.isPending) return;
+		const message =
+			count === 1
+				? 'Delete 1 file? Its link stops working now; you can restore it from Recently deleted for a day.'
+				: `Delete ${count} files? Their links stop working now; you can restore them from Recently deleted for a day.`;
+		if (!window.confirm(message)) return;
+		setSkipped(0);
+		action.trigger([...selection.selected]);
+	}
+
+	const note = action.error?.message ?? (skipped > 0 ? `${skipped} ${skipped === 1 ? "file couldn't" : "files couldn't"} be deleted.` : null);
 	return (
-		<button type="button" className="btn bg-error text-surface not-disabled:hover:shadow-sm" onClick={remove}>
-			<TrashIcon />
-			Delete {selection.count} {selection.count === 1 ? 'item' : 'items'}
-		</button>
+		<>
+			{note && <span className="order-first mr-auto min-w-0 truncate text-sm text-error">{note}</span>}
+			<button type="button" className="btn bg-error text-surface not-disabled:hover:shadow-sm" disabled={action.isPending} onClick={remove}>
+				<TrashIcon />
+				{action.isPending ? 'Deleting…' : `Delete ${count} ${noun}`}
+			</button>
+		</>
 	);
 }

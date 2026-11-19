@@ -1,6 +1,6 @@
 import type { FastifyPluginAsync } from 'fastify';
-import { quotaMessages, type ApiResponse, type DeletedFile, type FilePage, type IncompleteUpload } from '@bonitashare/shared-types';
-import { and, desc, eq, gt, isNull, or, sql } from 'drizzle-orm';
+import { MAX_BULK_DELETE, quotaMessages, type ApiResponse, type BulkDeleted, type DeletedFile, type FilePage, type IncompleteUpload } from '@bonitashare/shared-types';
+import { and, desc, eq, gt, inArray, isNull, or, sql } from 'drizzle-orm';
 import { db } from '@/db/client.js';
 import { fileDeletions, fileTakedowns, fileVideos, files, notDeleted } from '@bonitashare/core/db';
 import { TRANSCODE_HLS_JOB, restoreTranscodeJobId } from '@bonitashare/core/queue';
@@ -17,6 +17,9 @@ const MAX_LIMIT = 100;
 const RESTORE_WINDOW = sql`interval '1 day'`;
 // The deleted list isn't paginated: a day's worth of deletes is small, and past this the oldest drop off.
 const MAX_DELETED_LISTED = 200;
+
+// File ids are short random link ids; anything longer isn't one.
+const FILE_ID_MAX_LENGTH = 64;
 
 const notFound = { data: null, error: { message: 'File not found', code: 'FILE_NOT_FOUND' } } as const;
 
@@ -74,6 +77,18 @@ async function listIncomplete(userId: string): Promise<IncompleteUpload[]> {
         }),
     );
     return listed.filter((upload) => upload !== null);
+}
+
+// The window ends at the file's expiry if that comes first: a restore can't bring back an expired
+// file, so there's nothing to keep it for. LEAST skips the NULL of a file that never expires, and an
+// already-expired file gets a purge_after in the past, so the next sweep removes it.
+// Deleting twice keeps the first window rather than extending it.
+async function softDelete(toDelete: { id: string; expiresAt: Date | null }[]) {
+    if (toDelete.length === 0) return;
+    await db
+        .insert(fileDeletions)
+        .values(toDelete.map((file) => ({ fileId: file.id, purgeAfter: sql`least(now() + ${RESTORE_WINDOW}, ${file.expiresAt}::timestamptz)` })))
+        .onConflictDoNothing();
 }
 
 const fileRoutes: FastifyPluginAsync = async (fastify) => {
@@ -161,15 +176,33 @@ const fileRoutes: FastifyPluginAsync = async (fastify) => {
             return notFound;
         }
 
-        // The window ends at the file's expiry if that comes first: a restore can't bring back an expired
-        // file, so there's nothing to keep it for. LEAST skips the NULL of a file that never expires, and an
-        // already-expired file gets a purge_after in the past, so the next sweep removes it.
-        // Deleting twice keeps the first window rather than extending it.
-        await db
-            .insert(fileDeletions)
-            .values({ fileId: file.id, purgeAfter: sql`least(now() + ${RESTORE_WINDOW}, ${file.expiresAt}::timestamptz)` })
-            .onConflictDoNothing();
+        await softDelete([file]);
         return { data: null, error: null };
+    });
+
+    // Served at /api/v1/files/bulk-delete: the same soft delete for up to MAX_BULK_DELETE files at once,
+    // from the selection on the upload page. Ids that aren't the caller's to delete are skipped rather
+    // than failing the rest; the response lists the ones that were deleted. A POST, not a DELETE with a
+    // body, since proxies are free to drop a DELETE's body.
+    fastify.post<{ Body: { ids?: unknown } }>('/files/bulk-delete', async (req, reply): Promise<ApiResponse<BulkDeleted>> => {
+        const userId = req.userId!;
+        const { ids } = req.body ?? {};
+        if (
+            !Array.isArray(ids) ||
+            ids.length === 0 ||
+            ids.length > MAX_BULK_DELETE ||
+            !ids.every((id) => typeof id === 'string' && id.length > 0 && id.length <= FILE_ID_MAX_LENGTH)
+        ) {
+            reply.code(400);
+            return { data: null, error: { message: `Choose between 1 and ${MAX_BULK_DELETE} files to delete`, code: 'INVALID_FILE_IDS' } };
+        }
+
+        const owned = await db
+            .select({ id: files.id, expiresAt: files.expiresAt })
+            .from(files)
+            .where(and(inArray(files.id, [...new Set(ids as string[])]), eq(files.ownerId, userId), eq(files.fileStatus, 'uploaded'), ownerCanManage()));
+        await softDelete(owned);
+        return { data: { deleted: owned.map((f) => f.id) }, error: null };
     });
 
     // Served at /api/v1/files/deleted: the recently deleted page, newest delete first.
