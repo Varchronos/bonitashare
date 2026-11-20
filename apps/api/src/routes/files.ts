@@ -2,19 +2,19 @@ import type { FastifyPluginAsync } from 'fastify';
 import { MAX_BULK_DELETE, quotaMessages, type ApiResponse, type BulkDeleted, type DeletedFile, type FilePage, type IncompleteUpload } from '@bonitashare/shared-types';
 import { and, desc, eq, gt, inArray, isNull, or, sql } from 'drizzle-orm';
 import { db } from '@/db/client.js';
-import { albumFiles, fileDeletions, fileTakedowns, fileVideos, files, notDeleted } from '@bonitashare/core/db';
+import { fileDeletions, fileVideos, files, notDeleted } from '@bonitashare/core/db';
 import { TRANSCODE_HLS_JOB, restoreTranscodeJobId } from '@bonitashare/core/queue';
 import { thumbUrl } from '@/storage/client.js';
 import { videoProcessingQueue } from '@/queue/client.js';
 import { resolveTier } from '@/upload/tier.js';
 import { getUsage } from '@/upload/usage.js';
 import { uploadProgress } from '@/upload/tusServer.js';
+import { decodeCursor, encodeCursor } from '@/utils/cursor.js';
+import { ownerCanManage, softDelete } from '@/files/softDelete.js';
 
 const DEFAULT_LIMIT = 30;
 const MAX_LIMIT = 100;
 
-// How long a deleted file can be restored before the worker's purge sweep removes it for good.
-const RESTORE_WINDOW = sql`interval '1 day'`;
 // The deleted list isn't paginated: a day's worth of deletes is small, and past this the oldest drop off.
 const MAX_DELETED_LISTED = 200;
 
@@ -23,30 +23,8 @@ const FILE_ID_MAX_LENGTH = 64;
 
 const notFound = { data: null, error: { message: 'File not found', code: 'FILE_NOT_FOUND' } } as const;
 
-// Taken down as removed or held: out of the owner's hands entirely, so off their lists and beyond delete
-// or restore. Hidden ones stay: the owner can still see them (the share page says they're taken down).
-const ownerCanManage = () =>
-    sql`NOT EXISTS (SELECT 1 FROM ${fileTakedowns} WHERE ${fileTakedowns.fileId} = ${files.id} AND ${fileTakedowns.state} <> 'hidden')`;
-
 // Expiring files (anonymous uploads) never outlive their expiry by being deleted.
 const notExpired = () => or(isNull(files.expiresAt), gt(files.expiresAt, sql`now()`));
-
-// The cursor is the last row's (uploaded_at, id). uploaded_at goes through as Postgres's own text
-// form, not a JS Date: Dates stop at milliseconds and the column keeps microseconds, so a
-// round-tripped Date would skip or repeat rows that share a millisecond.
-function encodeCursor(uploadedAt: string, id: string) {
-    return Buffer.from(JSON.stringify([uploadedAt, id])).toString('base64url');
-}
-
-function decodeCursor(cursor: string): [string, string] | null {
-    try {
-        const value = JSON.parse(Buffer.from(cursor, 'base64url').toString());
-        if (Array.isArray(value) && value.length === 2 && value.every((v) => typeof v === 'string')) {
-            return value as [string, string];
-        }
-    } catch {}
-    return null;
-}
 
 // More than this many unfinished uploads at once is unlikely; past it the oldest go unlisted.
 const MAX_INCOMPLETE_LISTED = 50;
@@ -77,22 +55,6 @@ async function listIncomplete(userId: string): Promise<IncompleteUpload[]> {
         }),
     );
     return listed.filter((upload) => upload !== null);
-}
-
-// The window ends at the file's expiry if that comes first: a restore can't bring back an expired
-// file, so there's nothing to keep it for. LEAST skips the NULL of a file that never expires, and an
-// already-expired file gets a purge_after in the past, so the next sweep removes it.
-// Deleting twice keeps the first window rather than extending it.
-// Deleting also takes the files out of every album, for good: a restore doesn't put them back.
-async function softDelete(toDelete: { id: string; expiresAt: Date | null }[]) {
-    if (toDelete.length === 0) return;
-    await db.transaction(async (tx) => {
-        await tx
-            .insert(fileDeletions)
-            .values(toDelete.map((file) => ({ fileId: file.id, purgeAfter: sql`least(now() + ${RESTORE_WINDOW}, ${file.expiresAt}::timestamptz)` })))
-            .onConflictDoNothing();
-        await tx.delete(albumFiles).where(inArray(albumFiles.fileId, toDelete.map((file) => file.id)));
-    });
 }
 
 const fileRoutes: FastifyPluginAsync = async (fastify) => {
