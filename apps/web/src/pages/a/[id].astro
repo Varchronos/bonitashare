@@ -1,6 +1,6 @@
 ---
 import Layout from '../../layouts/Layout.astro';
-import { formatBytes } from '@bonitashare/shared-types';
+import AlbumFiles from '../../components/album/AlbumFiles';
 import { getAlbum } from '../../lib/albums';
 
 // A minimal album page, for checking album data while the real one is built. Private and paywalled
@@ -37,35 +37,9 @@ const formatDate = (iso: string) => new Date(iso).toLocaleString('en-GB', { date
 					{album.files.length === 0 ? (
 						<p class="mt-8 text-on-surface-variant">No files in this album yet.</p>
 					) : (
-						<ul class="mt-8 grid grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-4">
-							{album.files.map((file) =>
-								file.takenDown ? (
-									<li class="flex aspect-video flex-col items-center justify-center gap-1 rounded-2xl bg-error-container p-3 text-center text-sm text-on-error-container">
-										This file was taken down
-									</li>
-								) : (
-									<li>
-										<a
-											href={`/f/${file.id}`}
-											class="flex h-full flex-col gap-2 rounded-2xl bg-surface-container-low p-3 hover:bg-surface-container focus-visible:outline-2 focus-visible:outline-primary"
-										>
-											<span class="flex aspect-video w-full items-center justify-center overflow-hidden rounded-lg bg-secondary-container text-xs text-on-secondary-container">
-												{file.thumbnailUrl ? (
-													<img class="size-full object-contain" src={file.thumbnailUrl} alt="" loading="lazy" />
-												) : (
-													(file.contentType ?? 'file')
-												)}
-											</span>
-											<span class="block truncate text-sm text-on-surface">{file.filename}</span>
-											<span class="block text-xs text-on-surface-variant">
-												{formatBytes(file.sizeBytes)}
-												{file.visibility === 'private' && ' · private'}
-											</span>
-										</a>
-									</li>
-								),
-							)}
-						</ul>
+						<div class="mt-8">
+							<AlbumFiles client:load files={album.files} />
+						</div>
 					)}
 				</>
 			)

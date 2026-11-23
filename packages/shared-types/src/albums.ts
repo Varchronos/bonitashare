@@ -1,4 +1,4 @@
-import type { AlbumVisibility, FileVisibility } from './index.js'
+import type { AlbumVisibility, UserFile } from './index.js'
 
 export const ALBUM_TITLE_MAX_LENGTH = 100
 export const ALBUM_DESC_MAX_LENGTH = 1000
@@ -22,7 +22,7 @@ export type AlbumSummary = {
   desc: string | null
   visibility: AlbumVisibility
   fileCount: number
-  // The first file in the album that has a thumbnail; null when none does.
+  // The thumbnail of the first file added that has one (a cover the owner picks comes later); null when none does.
   coverThumbnailUrl: string | null
   createdAt: string
   updatedAt: string
@@ -34,19 +34,10 @@ export type AlbumPage = {
   nextCursor: string | null
 }
 
-// A file in an album. Taken-down files keep their place as a placeholder with nothing else about them.
-export type AlbumFile =
-  | {
-      id: string
-      takenDown: false
-      filename: string
-      contentType: string | null
-      sizeBytes: number
-      thumbnailUrl: string | null
-      // Only the owner ever gets private files.
-      visibility: FileVisibility
-    }
-  | { id: string; takenDown: true }
+// A file in an album: the same fields as one of the owner's uploads, so album pages share the upload
+// page's list. Only the owner ever gets private files. Taken-down files keep their place as a
+// placeholder with nothing else about them.
+export type AlbumFile = (UserFile & { takenDown: false }) | { id: string; takenDown: true }
 
 // GET /albums/:id: an album page, its files in album order.
 export type AlbumDetail = {

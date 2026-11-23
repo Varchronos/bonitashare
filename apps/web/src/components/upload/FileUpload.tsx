@@ -131,7 +131,10 @@ export default function FileUpload({
 
 					</div>
 					{canMakeAlbums && (
-						<div className="flex justify-end">
+						<div className="flex flex-wrap justify-end gap-2">
+							<a className="btn btn-text" href="/albums">
+								Your albums
+							</a>
 							<button type="button" className="btn btn-tonal" onClick={() => setAlbumFlow({ files: [] })}>
 								<AlbumIcon size={18} />
 								Create album

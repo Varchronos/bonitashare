@@ -48,17 +48,34 @@ const notExpired = () => or(isNull(files.expiresAt), gt(files.expiresAt, sql`now
 const openToEveryone = (visibility: AlbumVisibility) => visibility === 'unlisted' || visibility === 'listed';
 
 // For the owner's own lists: every file in the album, taken-down placeholders included.
-const fileCount = () => sql<number>`(SELECT count(*)::int FROM ${albumFiles} WHERE ${albumFiles.albumId} = ${albums.id})`;
+// Both subqueries below are built with the query builder rather than raw sql: when the outer query reads
+// from albums alone, drizzle leaves the table off columns in raw sql, so albums.id came out as a bare
+// "id" that the subquery took for files.id. Join queries qualify every column.
 
-// The first file in album order with a thumbnail, leaving out taken-down, deleted and expired files.
-const coverThumbKey = () => sql<string | null>`(
-    SELECT ${files.thumbKey} FROM ${albumFiles}
-    INNER JOIN ${files} ON ${files.id} = ${albumFiles.fileId}
-    WHERE ${albumFiles.albumId} = ${albums.id} AND ${files.thumbKey} IS NOT NULL
-        AND ${notExpired()} AND ${notDeleted()} AND ${notTakenDown()}
-    ORDER BY ${albumFiles.position}, ${albumFiles.addedAt}
-    LIMIT 1
-)`;
+// For the owner's own lists: every file in the album, taken-down placeholders included.
+const fileCount = () =>
+    sql<number>`(${db.select({ count: sql`count(*)::int` }).from(albumFiles).where(eq(albumFiles.albumId, sql`${albums}.${sql.identifier('id')}`))})`;
+
+// The album's cover by default: the thumbnail of the first file added to it, so reordering the album
+// doesn't change it. Files without a thumbnail are passed over, as are taken-down, deleted and expired
+// ones. Files added in one request share added_at, so album position breaks the tie.
+// Later scope: a cover the owner picks, which wins over this when set.
+const coverThumbKey = () =>
+    sql<string | null>`(${db
+        .select({ thumbKey: files.thumbKey })
+        .from(albumFiles)
+        .innerJoin(files, eq(files.id, albumFiles.fileId))
+        .where(
+            and(
+                eq(albumFiles.albumId, sql`${albums}.${sql.identifier('id')}`),
+                isNotNull(files.thumbKey),
+                notExpired(),
+                notDeleted(),
+                notTakenDown(),
+            ),
+        )
+        .orderBy(asc(albumFiles.addedAt), asc(albumFiles.position))
+        .limit(1)})`;
 
 const summaryColumns = () => ({
     id: albums.id,
@@ -265,6 +282,8 @@ const albumRoutes: FastifyPluginAsync = async (fastify) => {
                     sizeBytes: files.sizeBytes,
                     thumbKey: files.thumbKey,
                     visibility: files.visibility,
+                    uploadedAt: files.uploadedAt,
+                    expiresAt: files.expiresAt,
                     takenDown: sql<boolean>`EXISTS (SELECT 1 FROM ${fileTakedowns} WHERE ${fileTakedowns.fileId} = ${files.id})`,
                 })
                 .from(albumFiles)
@@ -285,10 +304,17 @@ const albumRoutes: FastifyPluginAsync = async (fastify) => {
                 data: {
                     ...rest,
                     isOwner,
-                    files: rows.map(({ takenDown, thumbKey, ...file }) =>
+                    files: rows.map(({ takenDown, thumbKey, uploadedAt, expiresAt, ...file }) =>
                         takenDown
                             ? { id: file.id, takenDown: true as const }
-                            : { ...file, takenDown: false as const, thumbnailUrl: thumbKey ? thumbUrl(thumbKey) : null },
+                            : {
+                                  ...file,
+                                  takenDown: false as const,
+                                  thumbnailUrl: thumbKey ? thumbUrl(thumbKey) : null,
+                                  // Never null here: only uploaded files are listed, and uploadedAt is set with that status.
+                                  uploadedAt: uploadedAt!.toISOString(),
+                                  expiresAt: expiresAt?.toISOString() ?? null,
+                              },
                     ),
                     createdAt: createdAt.toISOString(),
                     updatedAt: updatedAt.toISOString(),

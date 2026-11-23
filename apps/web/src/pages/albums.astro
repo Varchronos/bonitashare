@@ -24,7 +24,7 @@ const formatDate = (iso: string) => new Date(iso).toLocaleString('en-GB', { date
 					No albums yet. Make one from the <a class="text-primary underline" href="/upload">upload page</a>.
 				</p>
 			) : (
-				<ul class="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-4">
+				<ul class="grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-3 lg:grid-cols-4">
 					{page.albums.map((album) => (
 						<li>
 							<a
