@@ -1,0 +1,53 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { getSession } from '../lib/session';
+import { getAlbums } from '../lib/albums';
+
+// A minimal list of the signed-in user's albums, for checking album data while the real pages are built.
+// Only the first page: the API pages by 30.
+const { cookie } = await getSession(Astro);
+const page = await getAlbums(cookie);
+
+const VISIBILITY_LABELS = { private: 'Private', unlisted: 'Unlisted', listed: 'Public', paywalled: 'Paywalled' } as const;
+const formatDate = (iso: string) => new Date(iso).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
+---
+
+<Layout noindex title="Your albums" description="Albums you've made.">
+	<section class="mx-auto w-full max-w-page px-4 py-16 max-[800px]:pt-8">
+		<h1 class="mb-8 text-headline">Your albums</h1>
+
+		{
+			page === null ? (
+				<p class="text-error">Couldn't load your albums. Try again in a moment.</p>
+			) : page.albums.length === 0 ? (
+				<p class="text-on-surface-variant">
+					No albums yet. Make one from the <a class="text-primary underline" href="/upload">upload page</a>.
+				</p>
+			) : (
+				<ul class="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-4">
+					{page.albums.map((album) => (
+						<li>
+							<a
+								href={`/a/${album.id}`}
+								class="flex h-full flex-col gap-3 rounded-2xl bg-surface-container-low p-3 hover:bg-surface-container focus-visible:outline-2 focus-visible:outline-primary"
+							>
+								<span class="flex aspect-video w-full items-center justify-center overflow-hidden rounded-lg bg-secondary-container text-sm text-on-secondary-container">
+									{album.coverThumbnailUrl ? <img class="size-full object-cover" src={album.coverThumbnailUrl} alt="" /> : 'No cover'}
+								</span>
+								<span class="min-w-0">
+									<span class="block truncate text-base font-medium text-on-surface">{album.title}</span>
+									<span class="block text-sm text-on-surface-variant">
+										{album.fileCount} {album.fileCount === 1 ? 'file' : 'files'} · {VISIBILITY_LABELS[album.visibility]}
+									</span>
+									{album.desc && <span class="mt-1 line-clamp-2 block text-sm text-on-surface-variant">{album.desc}</span>}
+									<span class="mt-1 block text-xs text-on-surface-variant">Updated {formatDate(album.updatedAt)}</span>
+								</span>
+							</a>
+						</li>
+					))}
+				</ul>
+			)
+		}
+		{page?.nextCursor && <p class="mt-4 text-sm text-on-surface-variant">Only the newest 30 albums are shown.</p>}
+	</section>
+</Layout>

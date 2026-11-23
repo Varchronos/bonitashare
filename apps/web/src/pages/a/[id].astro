@@ -1,0 +1,75 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import { formatBytes } from '@bonitashare/shared-types';
+import { getAlbum } from '../../lib/albums';
+
+// A minimal album page, for checking album data while the real one is built. Private and paywalled
+// albums 404 for everyone but their owner, who also sees the album's private files.
+const { id } = Astro.params;
+const { data: album, error } = await getAlbum(Astro, id!);
+if (!album) Astro.response.status = error?.code === 'ALBUM_NOT_FOUND' ? 404 : 502;
+
+const VISIBILITY_LABELS = { private: 'Private', unlisted: 'Unlisted', listed: 'Public', paywalled: 'Paywalled' } as const;
+const formatDate = (iso: string) => new Date(iso).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
+---
+
+<Layout noindex title={album?.title ?? 'Album not found'} description={album?.desc ?? 'An album on BonitaShare.'}>
+	<section class="mx-auto w-full max-w-page px-4 py-16 max-[800px]:pt-8">
+		{
+			!album ? (
+				<>
+					<h1 class="mb-2 text-headline">Album not found</h1>
+					<p class="text-on-surface-variant">{error?.message ?? "This album doesn't exist, or it isn't shared with you."}</p>
+				</>
+			) : (
+				<>
+					<h1 class="mb-2 text-headline wrap-break-word">{album.title}</h1>
+					<p class="text-sm text-on-surface-variant">
+						{VISIBILITY_LABELS[album.visibility]} · {album.files.length} {album.files.length === 1 ? 'file' : 'files'}
+						{album.ownerName && ` · by ${album.ownerName}`}
+						{album.isOwner && ' · yours'}
+					</p>
+					<p class="mb-1 text-xs text-on-surface-variant">
+						Created {formatDate(album.createdAt)} · updated {formatDate(album.updatedAt)}
+					</p>
+					{album.desc && <p class="mt-3 max-w-prose whitespace-pre-line text-on-surface">{album.desc}</p>}
+
+					{album.files.length === 0 ? (
+						<p class="mt-8 text-on-surface-variant">No files in this album yet.</p>
+					) : (
+						<ul class="mt-8 grid grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-4">
+							{album.files.map((file) =>
+								file.takenDown ? (
+									<li class="flex aspect-video flex-col items-center justify-center gap-1 rounded-2xl bg-error-container p-3 text-center text-sm text-on-error-container">
+										This file was taken down
+									</li>
+								) : (
+									<li>
+										<a
+											href={`/f/${file.id}`}
+											class="flex h-full flex-col gap-2 rounded-2xl bg-surface-container-low p-3 hover:bg-surface-container focus-visible:outline-2 focus-visible:outline-primary"
+										>
+											<span class="flex aspect-video w-full items-center justify-center overflow-hidden rounded-lg bg-secondary-container text-xs text-on-secondary-container">
+												{file.thumbnailUrl ? (
+													<img class="size-full object-contain" src={file.thumbnailUrl} alt="" loading="lazy" />
+												) : (
+													(file.contentType ?? 'file')
+												)}
+											</span>
+											<span class="block truncate text-sm text-on-surface">{file.filename}</span>
+											<span class="block text-xs text-on-surface-variant">
+												{formatBytes(file.sizeBytes)}
+												{file.visibility === 'private' && ' · private'}
+											</span>
+										</a>
+									</li>
+								),
+							)}
+						</ul>
+					)}
+				</>
+			)
+		}
+		<a class="btn btn-text mt-8 -ml-3" href="/albums">← Your albums</a>
+	</section>
+</Layout>

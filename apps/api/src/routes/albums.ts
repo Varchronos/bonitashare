@@ -13,7 +13,7 @@ import {
     type ApiFailure,
     type ApiResponse,
 } from '@bonitashare/shared-types';
-import { and, asc, eq, gt, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, ilike, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { nanoid } from 'nanoid';
 import { db } from '@/db/client.js';
@@ -180,8 +180,9 @@ const albumRoutes: FastifyPluginAsync = async (fastify) => {
         },
     );
 
-    // Served at /api/v1/albums: the signed-in user's albums, newest first.
-    fastify.get<{ Querystring: { cursor?: string; limit?: string } }>(
+    // Served at /api/v1/albums: the signed-in user's albums, newest first. ?q= keeps only albums whose
+    // title contains it, ignoring case (the upload page's album picker).
+    fastify.get<{ Querystring: { cursor?: string; limit?: string; q?: string } }>(
         '/albums',
         signedIn,
         async (req, reply): Promise<ApiResponse<AlbumPage>> => {
@@ -194,12 +195,17 @@ const albumRoutes: FastifyPluginAsync = async (fastify) => {
                 return fail('INVALID_CURSOR', 'Invalid cursor');
             }
 
+            const query = req.query.q?.trim().slice(0, ALBUM_TITLE_MAX_LENGTH) || null;
+            // The query is matched literally: % and _ are LIKE wildcards, so they're escaped along with the escape character.
+            const pattern = query && `%${query.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+
             const rows = await db
                 .select({ ...summaryColumns(), createdAtText: sql<string>`${albums.createdAt}::text` })
                 .from(albums)
                 .where(
                     and(
                         eq(albums.ownerId, userId),
+                        pattern ? ilike(albums.title, pattern) : undefined,
                         cursor ? sql`(${albums.createdAt}, ${albums.id}) < (${cursor[0]}::timestamptz, ${cursor[1]})` : undefined,
                     ),
                 )
@@ -415,7 +421,7 @@ const albumRoutes: FastifyPluginAsync = async (fastify) => {
                         .select({
                             id: files.id,
                             expiresAt: files.expiresAt,
-                            inOtherAlbum: sql<boolean>`EXISTS (SELECT 1 FROM ${otherLinks} WHERE ${otherLinks.fileId} = ${files.id} AND ${otherLinks.albumId} <> ${album.id})`,
+                            inOtherAlbum: sql<boolean>`EXISTS (SELECT 1 FROM ${albumFiles} AS ${otherLinks} WHERE ${otherLinks.fileId} = ${files.id} AND ${otherLinks.albumId} <> ${album.id})`,
                         })
                         .from(albumFiles)
                         .innerJoin(files, eq(files.id, albumFiles.fileId))

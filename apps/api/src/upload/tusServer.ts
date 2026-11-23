@@ -1,9 +1,9 @@
 import { ERRORS, EVENTS, Server, type Upload } from '@tus/server';
 import { S3Store, type MetadataValue } from '@tus/s3-store';
 import { nanoid } from 'nanoid';
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { db } from '@/db/client.js';
-import { files, uploadUsage } from '@bonitashare/core/db';
+import { albumFiles, albums, files, uploadUsage } from '@bonitashare/core/db';
 import { TIER_LIMITS, quotaMessages, type Tier } from '@bonitashare/shared-types';
 import { BUCKET, removeObjects } from '@bonitashare/core/storage';
 import { PROCESS_UPLOAD_JOB, processUploadJobId } from '@bonitashare/core/queue';
@@ -74,6 +74,11 @@ const EXPIRES_IN_METADATA = 'expiresIn';
 // Sent by the client as tus metadata: the file's last-modified time in ms, so a file added again
 // to continue an interrupted upload can be told apart from another one with the same name and size.
 const LAST_MODIFIED_METADATA = 'lastModified';
+
+// Sent by the client as tus metadata: the caller's album to put the file in, linked at create so the
+// file lands in the album even if the upload is resumed later, and leaves it if the upload is cancelled.
+const ALBUM_ID_METADATA = 'albumId';
+const ALBUM_ID_MAX_LENGTH = 64;
 
 const isMissing = (err: unknown) =>
     typeof err === 'object' && err !== null && 'code' in err && (err.code === 'NotFound' || err.code === 'NoSuchKey');
@@ -175,6 +180,10 @@ export const tusServer = new Server({
         }
         const expiresAt = expiryFor(tier, upload.metadata?.[EXPIRES_IN_METADATA]);
         const size = upload.size;
+        const albumId = upload.metadata?.[ALBUM_ID_METADATA] || null;
+        if (albumId && albumId.length > ALBUM_ID_MAX_LENGTH) {
+            throw { status_code: 400, body: `Upload-Metadata '${ALBUM_ID_METADATA}' is not an album id\n` };
+        }
 
         await db.transaction(async (tx) => {
             // Serializes one user's creates, so parallel uploads can't each pass the check against the same usage.
@@ -201,6 +210,33 @@ export const tusServer = new Server({
                 expiresAt,
             });
             await tx.insert(uploadUsage).values({ userId, fileId, bytesConsumed: size });
+
+            if (albumId) {
+                // Locked, as POST /albums/:id/files does, so adds through either path can't pass the limit together.
+                // Fails the upload rather than leaving the file outside the album the user picked.
+                const [album] = await tx
+                    .select({ id: albums.id })
+                    .from(albums)
+                    .where(and(eq(albums.id, albumId), eq(albums.ownerId, userId)))
+                    .for('update');
+                if (!album) {
+                    throw { status_code: 404, body: 'That album no longer exists\n' };
+                }
+                const maxFiles = TIER_LIMITS[tier].maxAlbumFiles;
+                const [stats] = await tx
+                    .select({
+                        count: sql<number>`count(*)::int`,
+                        lastPosition: sql<number>`coalesce(max(${albumFiles.position}), -1)::int`,
+                    })
+                    .from(albumFiles)
+                    .where(eq(albumFiles.albumId, album.id));
+                if (stats!.count >= maxFiles) {
+                    throw { status_code: 403, body: `This album is full: albums hold up to ${maxFiles} files\n` };
+                }
+                // Album order is create order: the queue starts uploads in the order they were picked.
+                await tx.insert(albumFiles).values({ albumId: album.id, fileId, position: stats!.lastPosition + 1 });
+                await tx.update(albums).set({ updatedAt: sql`now()` }).where(eq(albums.id, album.id));
+            }
         });
 
         return {};

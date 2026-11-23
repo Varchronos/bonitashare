@@ -110,3 +110,30 @@ export function CloseIcon({ size = 18 }: IconProps) {
 		</svg>
 	);
 }
+
+export function AlbumIcon({ size = 20 }: IconProps) {
+	return (
+		<svg width={size} height={size} viewBox="0 0 24 24" {...base}>
+			<rect x="7" y="7" width="13" height="13" rx="2" />
+			<path d="M4 16V5a1 1 0 0 1 1-1h11" />
+			<path d="m7 17 3.5-3.5 2.5 2.5 2-2 5 5" />
+			<circle cx="15.5" cy="10.5" r="1" />
+		</svg>
+	);
+}
+
+export function PlusIcon({ size = 18 }: IconProps) {
+	return (
+		<svg width={size} height={size} viewBox="0 0 24 24" {...base}>
+			<path d="M12 5v14M5 12h14" />
+		</svg>
+	);
+}
+
+export function BackIcon({ size = 20 }: IconProps) {
+	return (
+		<svg width={size} height={size} viewBox="0 0 24 24" {...base}>
+			<path d="M19 12H5m0 0 6-6m-6 6 6 6" />
+		</svg>
+	);
+}
