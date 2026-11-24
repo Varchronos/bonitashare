@@ -59,7 +59,7 @@ export function BulkDeleteButton({ selection, onDeleted }: { selection: Selectio
 	return (
 		<>
 			{note && <span className="order-first mr-auto min-w-0 truncate text-sm text-error">{note}</span>}
-			<button type="button" className="btn bg-error text-surface not-disabled:hover:shadow-sm" disabled={action.isPending} onClick={remove}>
+			<button type="button" className="btn bg-error-fill text-on-error-fill not-disabled:hover:shadow-sm" disabled={action.isPending} onClick={remove}>
 				<TrashIcon />
 				{action.isPending ? 'Deleting…' : `Delete ${count} ${noun}`}
 			</button>

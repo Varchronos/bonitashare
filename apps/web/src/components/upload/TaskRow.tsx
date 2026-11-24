@@ -93,7 +93,7 @@ export default function TaskRow({ id }: { id: string }) {
 				{/* M3 linear progress: a 4px indicator on a tonal track. */}
 				<div className="h-1 overflow-hidden rounded-full bg-secondary-container">
 					<div
-						className={`h-full rounded-full transition-[width] duration-100 ${isError ? 'bg-error' : isDone ? 'bg-success' : 'bg-primary'}`}
+						className={`h-full rounded-full transition-[width] duration-100 ${isError ? 'bg-error-fill' : isDone ? 'bg-success' : 'bg-primary'}`}
 						style={{ width: `${isError && !interrupted ? 100 : pct}%` }}
 					/>
 				</div>

@@ -1,5 +1,5 @@
 import type { AstroGlobal } from 'astro';
-import type { AlbumDetail, AlbumPage, AlbumSummary, AlbumUpsert, ApiResponse } from '@bonitashare/shared-types';
+import type { AlbumDeleted, AlbumDetail, AlbumPage, AlbumSummary, AlbumUpsert, ApiResponse } from '@bonitashare/shared-types';
 import { refreshSession } from './session';
 
 // Server-to-server during render: the first page of the signed-in user's albums. Null if the API
@@ -53,5 +53,19 @@ export async function saveAlbum(album: AlbumUpsert): Promise<AlbumSummary> {
 		throw new Error("Couldn't reach the server. Check your connection and try again.");
 	}
 	if (!body?.data) throw new Error(body?.error?.message ?? "Couldn't save the album. Try again.");
+	return body.data;
+}
+
+// Browser side, through the pages/api/v1/albums/[id] proxy. The album is gone at once; with
+// deleteFiles its files go to Recently deleted too, except ones also in another album.
+export async function deleteAlbum({ id, deleteFiles }: { id: string; deleteFiles: boolean }): Promise<AlbumDeleted> {
+	let body: ApiResponse<AlbumDeleted> | null;
+	try {
+		const res = await fetch(`/api/v1/albums/${encodeURIComponent(id)}${deleteFiles ? '?deleteFiles=true' : ''}`, { method: 'DELETE' });
+		body = (await res.json().catch(() => null)) as ApiResponse<AlbumDeleted> | null;
+	} catch {
+		throw new Error("Couldn't reach the server. Check your connection and try again.");
+	}
+	if (!body?.data) throw new Error(body?.error?.message ?? "Couldn't delete the album. Try again.");
 	return body.data;
 }

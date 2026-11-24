@@ -33,6 +33,10 @@
 	--color-outline-variant: #d6c3b6;
 
 	--color-error: #b3261e;
+	/* Solid red for destructive buttons and fills. `error` stays the text colour, which dark mode has
+	   to lighten to read on dark surfaces; a fill can stay a deep red there with white on it. */
+	--color-error-fill: #b3261e;
+	--color-on-error-fill: #ffffff;
 	--color-error-container: #f9dedc;
 	--color-on-error-container: #8c1d18;
 
@@ -69,6 +73,8 @@
 	--color-outline-variant: #51443a;
 
 	--color-error: #f2b8b5;
+	--color-error-fill: #a3221b;
+	--color-on-error-fill: #ffffff;
 	--color-error-container: #8c1d18;
 	--color-on-error-container: #f9dedc;
 

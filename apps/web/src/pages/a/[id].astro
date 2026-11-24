@@ -1,6 +1,7 @@
 ---
 import Layout from '../../layouts/Layout.astro';
 import AlbumFiles from '../../components/album/AlbumFiles';
+import DeleteAlbum from '../../components/album/DeleteAlbum';
 import { getAlbum } from '../../lib/albums';
 
 // A minimal album page, for checking album data while the real one is built. Private and paywalled
@@ -15,6 +16,10 @@ const formatDate = (iso: string) => new Date(iso).toLocaleString('en-GB', { date
 
 <Layout noindex title={album?.title ?? 'Album not found'} description={album?.desc ?? 'An album on BonitaShare.'}>
 	<section class="mx-auto w-full max-w-page px-4 py-16 max-[800px]:pt-8">
+		<div class="mb-4 flex items-center justify-between gap-3">
+			<a class="btn btn-text -ml-3" href="/albums">← Your albums</a>
+			{album?.isOwner && <DeleteAlbum client:load albumId={album.id} title={album.title} fileCount={album.files.length} />}
+		</div>
 		{
 			!album ? (
 				<>
@@ -44,6 +49,5 @@ const formatDate = (iso: string) => new Date(iso).toLocaleString('en-GB', { date
 				</>
 			)
 		}
-		<a class="btn btn-text mt-8 -ml-3" href="/albums">← Your albums</a>
 	</section>
 </Layout>

@@ -190,7 +190,7 @@ export function TakedownForm({ fileId, filename, currentState = null, defaultRea
 
 
 				<div className="flex justify-end">
-					<button type="submit" disabled={!ready} className="btn bg-error text-surface not-disabled:hover:shadow-sm disabled:opacity-50">
+					<button type="submit" disabled={!ready} className="btn bg-error-fill text-on-error-fill not-disabled:hover:shadow-sm disabled:opacity-50">
 						Apply takedown…
 					</button>
 				</div>
@@ -236,7 +236,7 @@ export function TakedownForm({ fileId, filename, currentState = null, defaultRea
 					</button>
 					<button
 						type="button"
-						className="btn bg-error text-surface not-disabled:hover:shadow-sm disabled:cursor-progress disabled:opacity-70"
+						className="btn bg-error-fill text-on-error-fill not-disabled:hover:shadow-sm disabled:cursor-progress disabled:opacity-70"
 						disabled={takedown.isPending || takedown.isSuccess}
 						onClick={confirm}
 					>
