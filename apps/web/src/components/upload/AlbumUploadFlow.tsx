@@ -127,14 +127,15 @@ function ChooseStep({ count, maxAlbumFiles, onSeparately, onAlbum }: { count: nu
 type PickProps = {
 	count: number;
 	maxAlbumFiles: number;
-	onBack: () => void;
+	// Leave out when picking is the first step, and the Back row is hidden.
+	onBack?: () => void;
 	onCreateNew: () => void;
 	onPick: (album: AlbumSummary) => void;
 };
 
 // Searched on the server, since a user can have any number of albums. Waits for typing to pause
 // before asking, and drops answers to searches that have since changed.
-function PickStep({ count, maxAlbumFiles, onBack, onCreateNew, onPick }: PickProps) {
+export function PickStep({ count, maxAlbumFiles, onBack, onCreateNew, onPick }: PickProps) {
 	const [query, setQuery] = useState('');
 	const [albums, setAlbums] = useState<AlbumSummary[]>([]);
 	const [nextCursor, setNextCursor] = useState<string | null>(null);
@@ -271,12 +272,14 @@ function PickStep({ count, maxAlbumFiles, onBack, onCreateNew, onPick }: PickPro
 				)}
 			</div>
 
-			<div className="flex justify-start">
-				<button type="button" className="btn btn-text" onClick={onBack}>
-					<BackIcon size={18} />
-					Back
-				</button>
-			</div>
+			{onBack && (
+				<div className="flex justify-start">
+					<button type="button" className="btn btn-text" onClick={onBack}>
+						<BackIcon size={18} />
+						Back
+					</button>
+				</div>
+			)}
 		</div>
 	);
 }
@@ -291,7 +294,16 @@ function AlbumCover({ url }: { url: string | null }) {
 	);
 }
 
-function CreateStep({ count, onBack, onCreated }: { count: number; onBack: () => void; onCreated: (album: AlbumSummary) => void }) {
+type CreateProps = {
+	// Files that go into the album once it's made; 0 for an empty album.
+	count: number;
+	onBack: () => void;
+	onCreated: (album: AlbumSummary) => void;
+	// What happens to those files, for the submit button: "Create and upload 3 files".
+	verb?: string;
+};
+
+export function CreateStep({ count, onBack, onCreated, verb = 'upload' }: CreateProps) {
 	const [title, setTitle] = useState('');
 	const [desc, setDesc] = useState('');
 	const [visibility, setVisibility] = useState<AlbumVisibility>('private');
@@ -378,7 +390,7 @@ function CreateStep({ count, onBack, onCreated }: { count: number; onBack: () =>
 					)}
 				</button>
 				<button type="submit" className="btn btn-filled disabled:cursor-progress" disabled={create.isPending || !title.trim()}>
-					{create.isPending ? 'Creating…' : count > 0 ? `Create and upload ${plural(count, 'file')}` : 'Create album'}
+					{create.isPending ? 'Creating…' : count > 0 ? `Create and ${verb} ${plural(count, 'file')}` : 'Create album'}
 				</button>
 			</div>
 		</form>

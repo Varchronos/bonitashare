@@ -1,5 +1,5 @@
 import type { AstroGlobal } from 'astro';
-import type { AlbumDeleted, AlbumDetail, AlbumPage, AlbumSummary, AlbumUpsert, ApiResponse } from '@bonitashare/shared-types';
+import type { AlbumDeleted, AlbumFilesAdded, AlbumFilesRemoved, AlbumDetail, AlbumPage, AlbumSummary, AlbumUpsert, ApiResponse } from '@bonitashare/shared-types';
 import { refreshSession } from './session';
 
 // Server-to-server during render: the first page of the signed-in user's albums. Null if the API
@@ -68,4 +68,40 @@ export async function deleteAlbum({ id, deleteFiles }: { id: string; deleteFiles
 	}
 	if (!body?.data) throw new Error(body?.error?.message ?? "Couldn't delete the album. Try again.");
 	return body.data;
+}
+
+// Browser side, through the pages/api/v1/albums/[id]/files proxy: adds the user's own files to their
+// album, resolving to the ids now added and those already in it. Any others weren't addable.
+export async function addFilesToAlbum(albumId: string, fileIds: string[]): Promise<AlbumFilesAdded> {
+	let body: ApiResponse<AlbumFilesAdded> | null;
+	try {
+		const res = await fetch(`/api/v1/albums/${encodeURIComponent(albumId)}/files`, {
+			method: 'POST',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify({ fileIds }),
+		});
+		body = (await res.json().catch(() => null)) as ApiResponse<AlbumFilesAdded> | null;
+	} catch {
+		throw new Error("Couldn't reach the server. Check your connection and try again.");
+	}
+	if (!body?.data) throw new Error(body?.error?.message ?? "Couldn't add the files to the album. Try again.");
+	return body.data;
+}
+
+// Browser side, through the pages/api/v1/albums/[id]/files/remove proxy: takes files out of the user's
+// album, leaving the files themselves. Resolves to the ids removed; the rest weren't in it.
+export async function removeFilesFromAlbum(albumId: string, fileIds: string[]): Promise<string[]> {
+	let body: ApiResponse<AlbumFilesRemoved> | null;
+	try {
+		const res = await fetch(`/api/v1/albums/${encodeURIComponent(albumId)}/files/remove`, {
+			method: 'POST',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify({ fileIds }),
+		});
+		body = (await res.json().catch(() => null)) as ApiResponse<AlbumFilesRemoved> | null;
+	} catch {
+		throw new Error("Couldn't reach the server. Check your connection and try again.");
+	}
+	if (!body?.data) throw new Error(body?.error?.message ?? "Couldn't remove the files from the album. Try again.");
+	return body.data.removed;
 }

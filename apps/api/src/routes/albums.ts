@@ -7,6 +7,7 @@ import {
     type AlbumDeleted,
     type AlbumDetail,
     type AlbumFilesAdded,
+    type AlbumFilesRemoved,
     type AlbumPage,
     type AlbumSummary,
     type AlbumVisibility,
@@ -124,9 +125,9 @@ function readText(body: { title?: unknown; desc?: unknown }) {
     return { title: trimmedTitle, desc: trimmedDesc };
 }
 
-// What adding files came to: the album wasn't found, the files were added, or the album was too full
-// (inAlbum is how many files it already has).
-type AddOutcome = 'not-found' | { added: string[] } | { inAlbum: number };
+// What adding files came to: the album wasn't found, the files were added (with those already in it
+// skipped), or the album was too full (inAlbum is how many files it already has).
+type AddOutcome = 'not-found' | AlbumFilesAdded | { inAlbum: number };
 
 const albumRoutes: FastifyPluginAsync = async (fastify) => {
     const signedIn = { onRequest: fastify.requireSession };
@@ -375,7 +376,9 @@ const albumRoutes: FastifyPluginAsync = async (fastify) => {
                 const addableIds = new Set(addable.map((f) => f.id));
                 const presentIds = new Set(present.map((f) => f.fileId));
                 const toAdd = requested.filter((id) => addableIds.has(id) && !presentIds.has(id));
-                if (toAdd.length === 0) return { added: [] };
+                // Only the caller's own files: present ids are otherwise someone else's to know about.
+                const alreadyInAlbum = requested.filter((id) => addableIds.has(id) && presentIds.has(id));
+                if (toAdd.length === 0) return { added: [], alreadyInAlbum };
 
                 const [stats] = await tx
                     .select({
@@ -391,7 +394,7 @@ const albumRoutes: FastifyPluginAsync = async (fastify) => {
                     .insert(albumFiles)
                     .values(toAdd.map((fileId, i) => ({ albumId: album.id, fileId, position: lastPosition + 1 + i })));
                 await tx.update(albums).set({ updatedAt: sql`now()` }).where(eq(albums.id, album.id));
-                return { added: toAdd };
+                return { added: toAdd, alreadyInAlbum };
             });
 
             if (outcome === 'not-found') {
@@ -407,6 +410,50 @@ const albumRoutes: FastifyPluginAsync = async (fastify) => {
                 );
             }
             return { data: outcome, error: null };
+        },
+    );
+
+    // Served at /api/v1/albums/:id/files/remove: takes files out of the caller's album. The files
+    // themselves are left alone (deleting them is the files API's bulk delete). Ids that aren't in the
+    // album are skipped; the reply lists the ones removed. A POST, not a DELETE with a body, since
+    // proxies are free to drop a DELETE's body.
+    fastify.post<{ Params: { id: string }; Body: { fileIds?: unknown } }>(
+        '/albums/:id/files/remove',
+        signedIn,
+        async (req, reply): Promise<ApiResponse<AlbumFilesRemoved>> => {
+            const userId = req.userId!;
+            const maxFiles = TIER_LIMITS[await resolveTier(userId)].maxAlbumFiles;
+            const { fileIds } = req.body ?? {};
+            if (!isIdList(fileIds, maxFiles)) {
+                reply.code(400);
+                return fail('INVALID_FILE_IDS', `Choose between 1 and ${maxFiles} files to remove`);
+            }
+            if (!isId(req.params.id)) {
+                reply.code(404);
+                return notFound;
+            }
+
+            const removed = await db.transaction(async (tx) => {
+                const [album] = await tx
+                    .select({ id: albums.id })
+                    .from(albums)
+                    .where(and(eq(albums.id, req.params.id), eq(albums.ownerId, userId)))
+                    .for('update');
+                if (!album) return null;
+
+                const rows = await tx
+                    .delete(albumFiles)
+                    .where(and(eq(albumFiles.albumId, album.id), inArray(albumFiles.fileId, [...new Set(fileIds)])))
+                    .returning({ fileId: albumFiles.fileId });
+                if (rows.length > 0) await tx.update(albums).set({ updatedAt: sql`now()` }).where(eq(albums.id, album.id));
+                return rows.map((r) => r.fileId);
+            });
+
+            if (!removed) {
+                reply.code(404);
+                return notFound;
+            }
+            return { data: { removed }, error: null };
         },
     );
 

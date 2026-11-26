@@ -52,10 +52,16 @@ export type AlbumDetail = {
   updatedAt: string
 }
 
-// POST /albums/:id/files: the ids now added. Ids missing from it weren't added: not the caller's own
-// finished file, deleted, expired, taken down, or already in the album.
+// POST /albums/:id/files: the ids now added, and those skipped for already being in the album. Ids in
+// neither weren't addable: not the caller's own finished file, deleted, expired, or taken down.
 export type AlbumFilesAdded = {
   added: string[]
+  alreadyInAlbum: string[]
+}
+
+// POST /albums/:id/files/remove: the ids taken out of the album. Ids missing from it weren't in it.
+export type AlbumFilesRemoved = {
+  removed: string[]
 }
 
 // DELETE /albums/:id. The album itself is gone at once. With ?deleteFiles=true its files are deleted

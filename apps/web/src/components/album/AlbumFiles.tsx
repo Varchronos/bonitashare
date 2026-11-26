@@ -1,12 +1,15 @@
+import { useCallback, useState } from 'react';
 import type { AlbumFile, UserFile } from '@bonitashare/shared-types';
 import FileBrowser from '../upload/FileBrowser';
 import FileThumb from '../upload/FileThumb';
 import { ALBUM_FILE_SORT_OPTIONS, DEFAULT_ALBUM_FILE_SORT } from '../../lib/file-sort';
 
 // An album's files in the upload page's list (search, sort, grid or list), starting in album order.
-// Read-only for now: removing files from an album isn't built yet. Taken-down files can't be searched
-// or sorted (nothing about them is sent), so their placeholders follow the list.
-export default function AlbumFiles({ files }: { files: AlbumFile[] }) {
+// For the owner, files can be removed from the album (or deleted) in bulk. Taken-down files can't be
+// searched or sorted (nothing about them is sent), so their placeholders follow the list.
+export default function AlbumFiles({ files: initial, albumId, isOwner }: { files: AlbumFile[]; albumId: string; isOwner: boolean }) {
+	const [files, setFiles] = useState(initial);
+	const onRemoved = useCallback((ids: string[]) => setFiles((prev) => prev.filter((f) => !ids.includes(f.id))), []);
 	const visible = files.filter((f): f is Extract<AlbumFile, { takenDown: false }> => !f.takenDown) satisfies UserFile[];
 	const takenDown = files.length - visible.length;
 
@@ -19,6 +22,8 @@ export default function AlbumFiles({ files }: { files: AlbumFile[] }) {
 				sortOptions={ALBUM_FILE_SORT_OPTIONS}
 				defaultSort={DEFAULT_ALBUM_FILE_SORT}
 				searchPlaceholder="Search this album"
+				albumId={isOwner ? albumId : undefined}
+				onRemoved={isOwner ? onRemoved : undefined}
 			/>
 			{takenDown > 0 && (
 				<section className="flex flex-col gap-3">

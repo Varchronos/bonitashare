@@ -29,6 +29,16 @@ export function TrashIcon({ size = 16 }: IconProps) {
 	);
 }
 
+// Placeholder until it's swapped for the fa-pencil svg.
+export function PencilIcon({ size = 20 }: IconProps) {
+	return (
+		<svg width={size} height={size} viewBox="0 0 24 24" {...base}>
+			<path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z" />
+			<path d="m14.5 5.5 3 3" />
+		</svg>
+	);
+}
+
 export function CheckIcon({ size = 18 }: IconProps) {
 	return (
 		<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

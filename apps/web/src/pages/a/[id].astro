@@ -43,7 +43,7 @@ const formatDate = (iso: string) => new Date(iso).toLocaleString('en-GB', { date
 						<p class="mt-8 text-on-surface-variant">No files in this album yet.</p>
 					) : (
 						<div class="mt-8">
-							<AlbumFiles client:load files={album.files} />
+							<AlbumFiles client:load files={album.files} albumId={album.id} isOwner={album.isOwner} />
 						</div>
 					)}
 				</>

@@ -171,7 +171,9 @@ export default function FileUpload({
 				/>
 			)}
 			<TaskList />
-			{files !== undefined && <UserFiles initial={files} limit={filesLimit} />}
+			{files !== undefined && (
+				<UserFiles initial={files} limit={filesLimit} maxAlbumFiles={canMakeAlbums ? TIER_LIMITS[tier].maxAlbumFiles : undefined} />
+			)}
 		</div>
 	);
 }

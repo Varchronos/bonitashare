@@ -1,8 +1,7 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { formatBytes, type UserFile } from '@bonitashare/shared-types';
 import { copyLink } from './TaskRow';
 import { CloseIcon, GridIcon, ListIcon, SearchIcon, TrashIcon } from './icons';
-import { BulkDeleteButton, BulkDeleteToggle, DELETE_MODE } from './BulkDelete';
 import FileThumb from './FileThumb';
 import ShareLinks from './ShareLinks';
 import { useDeleteFile } from './useDeleteFile';
@@ -11,6 +10,8 @@ import { useSelection } from '../../hooks/useSelection';
 import Checkbox from '../selection/Checkbox';
 import SelectAll from '../selection/SelectAll';
 import SelectionBar from '../selection/SelectionBar';
+import { BulkActionButton, BulkActionMenu, Snackbar, type AnyBulkAction } from '../selection/BulkActions';
+import { bulkRemoveFromAlbumAction } from '../album/BulkRemoveFromAlbum';
 import SortMenu, { type SortOption, type SortValue } from '../SortMenu';
 import { DEFAULT_FILE_SORT, FILE_SORT_OPTIONS, fileCategory, groupByCategory, sortFiles, type FileSortKey } from '../../lib/file-sort';
 
@@ -27,9 +28,15 @@ type Props = {
 	showTools?: boolean;
 	sortOptions?: SortOption<FileSortKey>[];
 	defaultSort?: SortValue<FileSortKey>;
-	// The owner's own list: delete buttons and bulk delete, reporting the ids now deleted. Without it
-	// the list is read-only.
+	// The owner's own list: per-file delete buttons, reporting the id now deleted. Without it the
+	// files have none.
 	onDeleted?: (ids: string[]) => void;
+	// The pencil menu's actions (bulk delete, add to album, ...). Keep the array stable (useMemo).
+	bulkActions?: AnyBulkAction[];
+	// The owner's album page: adds "Remove from album" (which can delete the files instead) to the
+	// bulk actions, reporting the ids that left the album. Keep onRemoved stable (useCallback).
+	albumId?: string;
+	onRemoved?: (ids: string[]) => void;
 	// The search box's placeholder, also its label as "… by name".
 	searchPlaceholder?: string;
 	// Added to "No files match" when the search couldn't see every file (only some pages loaded).
@@ -48,6 +55,9 @@ export default function FileBrowser({
 	sortOptions = FILE_SORT_OPTIONS,
 	defaultSort = DEFAULT_FILE_SORT,
 	onDeleted,
+	bulkActions: givenActions,
+	albumId,
+	onRemoved,
 	searchPlaceholder = 'Search files',
 	searchNote,
 	children,
@@ -62,12 +72,17 @@ export default function FileBrowser({
 		['asc', 'desc'].includes((v as SortValue<FileSortKey>).dir);
 	const [sort, setSort] = useStoredState(`${storageKey}.sort`, defaultSort, isSort);
 	const [view, setView] = useStoredState<View>(`${storageKey}.view`, 'grid', isView);
-	// Bulk actions: a toolbar toggle turns on checkboxes for its mode (delete for now, albums later).
+	// Bulk actions: picking one from the toolbar menu turns on checkboxes for it (its id is the mode).
 	const selection = useSelection();
+	const bulkActions = useMemo<AnyBulkAction[]>(
+		() => [...(givenActions ?? []), ...(albumId && onRemoved ? [bulkRemoveFromAlbumAction(albumId, onRemoved)] : [])],
+		[givenActions, albumId, onRemoved],
+	);
+	const activeAction = bulkActions.find((a) => a.id === selection.mode);
+	const [notice, setNotice] = useState<ReactNode>(null);
 
 	useEffect(() => setOrigin(window.location.origin), []);
 
-	const canDelete = !!onDeleted;
 	const needle = query.trim().toLowerCase();
 	// Plain substring match for now (fuzzy search comes later).
 	const matching = showTools && needle ? files.filter((f) => f.filename.toLowerCase().includes(needle)) : files;
@@ -125,11 +140,11 @@ export default function FileBrowser({
 						>
 							{view === 'grid' ? <ListIcon /> : <GridIcon />}
 						</button>
-						{canDelete && <BulkDeleteToggle selection={selection} />}
+						<BulkActionMenu selection={selection} actions={bulkActions} />
 					</div>
 				)}
 			</div>
-			{canDelete && <SelectAll selection={selection} ids={sorted.map((f) => f.id)} />}
+			{bulkActions.length > 0 && <SelectAll selection={selection} ids={sorted.map((f) => f.id)} />}
 			{sorted.length === 0 && needle ? (
 				<p className="card p-6 text-center text-sm text-on-surface-variant">
 					No files match “{query.trim()}”.{searchNote && ` ${searchNote}`}
@@ -147,11 +162,12 @@ export default function FileBrowser({
 				renderList(sorted)
 			)}
 			{children}
-			{canDelete && (
+			{activeAction && (
 				<SelectionBar selection={selection}>
-					{selection.mode === DELETE_MODE && <BulkDeleteButton selection={selection} onDeleted={onDeleted} />}
+					<BulkActionButton key={activeAction.id} selection={selection} action={activeAction} onNotice={setNotice} />
 				</SelectionBar>
 			)}
+			{notice && <Snackbar message={notice} onClose={() => setNotice(null)} />}
 		</section>
 	);
 }
