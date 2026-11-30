@@ -36,8 +36,20 @@ const formatDate = (iso: string) => new Date(iso).toLocaleString('en-GB', { date
 								</span>
 								<span class="min-w-0">
 									<span class="block truncate text-base font-medium text-on-surface">{album.title}</span>
-									<span class="block text-sm text-on-surface-variant">
-										{album.fileCount} {album.fileCount === 1 ? 'file' : 'files'} · {VISIBILITY_LABELS[album.visibility]}
+									<span class="mt-1 flex items-center gap-2 text-sm text-on-surface-variant">
+										{album.fileCount} {album.fileCount === 1 ? 'file' : 'files'}
+										{/* From the most open (Public, primary) to only you (Private, neutral). */}
+										<span
+											class:list={[
+												'rounded-full px-2 py-0.5 text-xs font-medium',
+												album.visibility === 'listed' && 'bg-primary-container text-on-primary-container',
+												album.visibility === 'unlisted' && 'bg-secondary-container text-on-secondary-container',
+												album.visibility === 'private' && 'bg-surface-container-high text-on-surface-variant',
+												album.visibility === 'paywalled' && 'bg-warning-container text-on-warning-container',
+											]}
+										>
+											{VISIBILITY_LABELS[album.visibility]}
+										</span>
 									</span>
 									{album.desc && <span class="mt-1 line-clamp-2 block text-sm text-on-surface-variant">{album.desc}</span>}
 									<span class="mt-1 block text-xs text-on-surface-variant">Updated {formatDate(album.updatedAt)}</span>

@@ -13,11 +13,23 @@ import SelectionBar from '../selection/SelectionBar';
 import { BulkActionButton, BulkActionMenu, Snackbar, type AnyBulkAction } from '../selection/BulkActions';
 import { bulkRemoveFromAlbumAction } from '../album/BulkRemoveFromAlbum';
 import SortMenu, { type SortOption, type SortValue } from '../SortMenu';
+import FilterMenu, { type FilterSection, type FilterValue } from '../FilterMenu';
 import { DEFAULT_FILE_SORT, FILE_SORT_OPTIONS, fileCategory, groupByCategory, sortFiles, type FileSortKey } from '../../lib/file-sort';
 
 type View = 'grid' | 'list';
 
 const isView = (v: unknown): v is View => v === 'grid' || v === 'list';
+
+const FILTER_SECTIONS: FilterSection[] = [
+	{
+		id: 'visibility',
+		label: 'Visibility',
+		options: [
+			{ value: 'public', label: 'Public' },
+			{ value: 'private', label: 'Private' },
+		],
+	},
+];
 
 type Props = {
 	files: UserFile[];
@@ -65,6 +77,8 @@ export default function FileBrowser({
 	// This also renders on the server, which has no window; links are relative until hydrated.
 	const [origin, setOrigin] = useState('');
 	const [query, setQuery] = useState('');
+	// Not remembered across visits, unlike sort and view: a filter left on would quietly hide files.
+	const [filters, setFilters] = useState<FilterValue>({});
 	const isSort = (v: unknown): v is SortValue<FileSortKey> =>
 		typeof v === 'object' &&
 		v !== null &&
@@ -84,8 +98,12 @@ export default function FileBrowser({
 	useEffect(() => setOrigin(window.location.origin), []);
 
 	const needle = query.trim().toLowerCase();
+	const visibility = showTools ? filters.visibility : null;
 	// Plain substring match for now (fuzzy search comes later).
-	const matching = showTools && needle ? files.filter((f) => f.filename.toLowerCase().includes(needle)) : files;
+	const matching =
+		showTools && (needle || visibility)
+			? files.filter((f) => (!needle || f.filename.toLowerCase().includes(needle)) && (!visibility || f.visibility === visibility))
+			: files;
 	const sorted = showTools ? sortFiles(matching, sort) : matching;
 	const activeView = showTools ? view : 'grid';
 
@@ -130,6 +148,7 @@ export default function FileBrowser({
 								</button>
 							)}
 						</label>
+						<FilterMenu sections={FILTER_SECTIONS} value={filters} onChange={setFilters} />
 						<SortMenu options={sortOptions} value={sort} onChange={setSort} defaultValue={defaultSort} />
 						<button
 							type="button"
@@ -145,9 +164,10 @@ export default function FileBrowser({
 				)}
 			</div>
 			{bulkActions.length > 0 && <SelectAll selection={selection} ids={sorted.map((f) => f.id)} />}
-			{sorted.length === 0 && needle ? (
+			{sorted.length === 0 && (needle || visibility) ? (
 				<p className="card p-6 text-center text-sm text-on-surface-variant">
-					No files match “{query.trim()}”.{searchNote && ` ${searchNote}`}
+					{needle ? `No ${visibility ? `${visibility} ` : ''}files match “${query.trim()}”.` : `No ${visibility} files.`}
+					{searchNote && ` ${searchNote}`}
 				</p>
 			) : showTools && sort.key === 'type' ? (
 				groupByCategory(sorted).map((group) => (
@@ -193,6 +213,17 @@ type FileRowProps = {
 	onDeleted?: () => void;
 };
 
+// Colours match the albums page: Public on primary, Private neutral.
+function VisibilityPill({ visibility }: { visibility: UserFile['visibility'] }) {
+	return (
+		<span
+			className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${visibility === 'private' ? 'bg-surface-container-high text-on-surface-variant' : 'bg-primary-container text-on-primary-container'}`}
+		>
+			{visibility === 'private' ? 'Private' : 'Public'}
+		</span>
+	);
+}
+
 function FileRow({ file, origin, view, selecting = false, selected = false, canSelect = true, onToggle, onDeleted }: FileRowProps) {
 	const { remove, deleting, error } = useDeleteFile(file.id, file.filename, onDeleted ?? (() => {}));
 	const isVideo = file.contentType?.startsWith('video/') ?? false;
@@ -232,7 +263,10 @@ function FileRow({ file, origin, view, selecting = false, selected = false, canS
 					<FileThumb url={file.thumbnailUrl} isVideo={isVideo} />
 				</div>
 				<div className="flex min-w-0 flex-1 flex-col gap-0.5">
-					{name}
+					<div className="flex min-w-0 items-center gap-2">
+						{name}
+						<VisibilityPill visibility={file.visibility} />
+					</div>
 					{error ? (
 						<span className="truncate text-xs text-error">{error}</span>
 					) : (
@@ -271,11 +305,14 @@ function FileRow({ file, origin, view, selecting = false, selected = false, canS
 					{!selecting && deleteButton && <div className="-mr-1 flex shrink-0 items-center">{deleteButton}</div>}
 				</div>
 				<div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-					{error ? (
-						<span className="min-w-0 truncate text-xs text-error">{error}</span>
-					) : (
-						<span className="min-w-0 truncate text-xs text-on-surface-variant">{formatBytes(file.sizeBytes)}</span>
-					)}
+					<div className="flex min-w-0 items-center gap-2">
+						{error ? (
+							<span className="min-w-0 truncate text-xs text-error">{error}</span>
+						) : (
+							<span className="min-w-0 truncate text-xs text-on-surface-variant">{formatBytes(file.sizeBytes)}</span>
+						)}
+						<VisibilityPill visibility={file.visibility} />
+					</div>
 					{file.expiresAt && (
 						<span className="shrink-0 text-xs text-on-surface-variant">Expires {new Date(file.expiresAt).toLocaleDateString()}</span>
 					)}
