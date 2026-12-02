@@ -30,6 +30,12 @@ export enum FileStatus {
   failed = 'failed'
 }
 
+// Files: public is anyone with the link, private is the owner only (an email allowlist comes later).
+export type FileVisibility = 'public' | 'private'
+// Albums: unlisted is anyone with the link; listed also shows on the /public feed.
+// paywalled is reserved for paid albums (the paywall table comes later).
+export type AlbumVisibility = 'private' | 'unlisted' | 'listed' | 'paywalled'
+
 export type FileItem = {
   id: string
   ownerId: string | null
@@ -38,7 +44,7 @@ export type FileItem = {
   filename: string
   contentType: string
   sizeBytes: number
-  isPublic: boolean
+  visibility: FileVisibility
   fileStatus: FileStatus
   createdAt: Date
   expiresAt: Date | null
@@ -50,7 +56,7 @@ export type UserFile = {
   filename: string
   contentType: string | null
   sizeBytes: number
-  isPublic: boolean
+  visibility: FileVisibility
   // Null until the worker has made one, or for files that don't get thumbnails.
   thumbnailUrl: string | null
   uploadedAt: string
@@ -86,6 +92,15 @@ export type DeletedFile = {
   thumbnailUrl: string | null
   deletedAt: string
   purgeAfter: string
+}
+
+// POST /files/bulk-delete takes at most this many ids at once.
+export const MAX_BULK_DELETE = 100
+
+// POST /files/bulk-delete: the ids that are now deleted. Ids missing from it weren't the caller's
+// to delete (not found, someone else's, unfinished, taken down).
+export type BulkDeleted = {
+  deleted: string[]
 }
 
 // GET /visits: an artifact (another user's file or album) a signed-in user has opened, newest first.
@@ -137,4 +152,5 @@ export type Account = {
 export * from './tiers.js'
 export * from './reports.js'
 export * from './takedowns.js'
+export * from './albums.js'
 export * from './utils/byte-conversion.js'

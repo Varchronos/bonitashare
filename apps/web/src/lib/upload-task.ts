@@ -117,7 +117,9 @@ function findInterruptedTask(file: File) {
 // Adding a file whose upload was interrupted continues that upload under its old task. Otherwise
 // it's a new task, and if the quota check fails it's shown as failed with the reason and not started.
 // Try again still sends it, so the server makes the final call.
-export function enqueueFile(file: File): string {
+// With albumId, the server puts the file in that album when it creates the upload. A continued
+// upload was created already, so it stays in whatever album it was started for.
+export function enqueueFile(file: File, albumId?: string): string {
     const interrupted = findInterruptedTask(file)
     const id = interrupted?.id ?? crypto.randomUUID()
     const { addFiles, updateFile } = useUploadStore.getState()
@@ -126,7 +128,12 @@ export function enqueueFile(file: File): string {
         endpoint: UPLOAD_ENDPOINT,
         // Interrupted uploads are found through the task list instead, which the server fills in too.
         storeFingerprintForResuming: false,
-        metadata: { filename: file.name, filetype: file.type, lastModified: String(file.lastModified) },
+        metadata: {
+            filename: file.name,
+            filetype: file.type,
+            lastModified: String(file.lastModified),
+            ...(albumId ? { albumId } : {}),
+        },
         // Cloudflare rejects request bodies over 100 MB, so this is the biggest chunk that fits, kept to
         // whole 8 MiB storage parts so a chunk never leaves a partial part for the next to re-read.
         // Most files go up in one request, which the server streams to storage part by part as it
@@ -178,7 +185,7 @@ export function enqueueFile(file: File): string {
             contentType: file.type || 'application/octet-stream',
             sizeBytes: file.size,
             lastModified: file.lastModified,
-            isPublic: true,
+            visibility: 'public',
             createdAt: new Date(),
             expiresAt: null,
             tusUploadUrl: '',
@@ -214,7 +221,7 @@ export function addIncompleteUploads(incomplete: IncompleteUpload[]) {
             contentType: upload.contentType || 'application/octet-stream',
             sizeBytes: upload.sizeBytes,
             lastModified: upload.lastModified,
-            isPublic: true,
+            visibility: 'public',
             createdAt: new Date(upload.createdAt),
             expiresAt: null,
             tusUploadUrl: new URL(`${UPLOAD_ENDPOINT}/${upload.id}`, window.location.origin).href,

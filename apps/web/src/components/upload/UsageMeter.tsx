@@ -6,7 +6,7 @@ function MeterRow({ label, meter, note }: { label: string; meter: Meter & { limi
 	const used = meter.committed + meter.inProgress;
 	const pct = (bytes: number) => Math.min(100, (bytes / meter.limit) * 100);
 	const committedPct = pct(meter.committed);
-	const fill = used >= meter.limit ? 'bg-error' : 'bg-primary';
+	const fill = used >= meter.limit ? 'bg-error-fill' : 'bg-primary';
 
 	return (
 		<div className="flex flex-col gap-2">

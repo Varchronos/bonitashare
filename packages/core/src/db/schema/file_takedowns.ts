@@ -1,6 +1,6 @@
 import { check, index, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
-import { sql, type SQL } from "drizzle-orm";
-import type { AnyPgColumn } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import { oneOf } from "../checks.js";
 import { files, users } from "../schema.js";
 
 export const REPORT_REASONS = ['csam', 'illegal', 'copyright', 'nudity', 'harassment', 'malware', 'spam', 'other'] as const;
@@ -8,11 +8,6 @@ const REPORT_STATUSES = ['open', 'actioned', 'dismissed'] as const;
 export const TAKEDOWN_STATES = ['hidden', 'removed', 'held'] as const;
 export const TAKEDOWN_SOURCES = ['report', 'auto', 'admin', 'legal', 'copyright'] as const;
 const TAKEDOWN_ACTIONS = ['hide', 'remove', 'hold', 'release', 'dismiss', 'appeal', 'purge_content'] as const;
-
-// drizzle's text enums are only checked in TypeScript; this makes the database reject other values too.
-// The values are our own constants, so sql.raw is safe here.
-const oneOf = (column: AnyPgColumn, values: readonly string[]): SQL =>
-    sql`${column} IN (${sql.raw(values.map((v) => `'${v}'`).join(', '))})`;
 
 // One row per (reporter, artifact): a repeat report updates the row. fileId and albumId are plain ids,
 // not foreign keys, so the report history outlives a purged file or a deleted album.

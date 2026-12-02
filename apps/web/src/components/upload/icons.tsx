@@ -29,6 +29,16 @@ export function TrashIcon({ size = 16 }: IconProps) {
 	);
 }
 
+// Placeholder until it's swapped for the fa-pencil svg.
+export function PencilIcon({ size = 20 }: IconProps) {
+	return (
+		<svg width={size} height={size} viewBox="0 0 24 24" {...base}>
+			<path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z" />
+			<path d="m14.5 5.5 3 3" />
+		</svg>
+	);
+}
+
 export function CheckIcon({ size = 18 }: IconProps) {
 	return (
 		<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -107,6 +117,33 @@ export function CloseIcon({ size = 18 }: IconProps) {
 	return (
 		<svg width={size} height={size} viewBox="0 0 24 24" {...base}>
 			<path d="M6 6l12 12M18 6 6 18" />
+		</svg>
+	);
+}
+
+export function AlbumIcon({ size = 20 }: IconProps) {
+	return (
+		<svg width={size} height={size} viewBox="0 0 24 24" {...base}>
+			<rect x="7" y="7" width="13" height="13" rx="2" />
+			<path d="M4 16V5a1 1 0 0 1 1-1h11" />
+			<path d="m7 17 3.5-3.5 2.5 2.5 2-2 5 5" />
+			<circle cx="15.5" cy="10.5" r="1" />
+		</svg>
+	);
+}
+
+export function PlusIcon({ size = 18 }: IconProps) {
+	return (
+		<svg width={size} height={size} viewBox="0 0 24 24" {...base}>
+			<path d="M12 5v14M5 12h14" />
+		</svg>
+	);
+}
+
+export function BackIcon({ size = 20 }: IconProps) {
+	return (
+		<svg width={size} height={size} viewBox="0 0 24 24" {...base}>
+			<path d="M19 12H5m0 0 6-6m-6 6 6 6" />
 		</svg>
 	);
 }

@@ -1,6 +1,6 @@
 import type { SortOption, SortValue } from '../components/SortMenu';
 
-export type FileSortKey = 'uploaded' | 'name' | 'size' | 'type';
+export type FileSortKey = 'album' | 'uploaded' | 'name' | 'size' | 'type';
 
 export const FILE_SORT_OPTIONS: SortOption<FileSortKey>[] = [
 	{ value: 'uploaded', label: 'Date uploaded', directions: ['Oldest first', 'Newest first'], defaultDir: 'desc' },
@@ -12,14 +12,19 @@ export const FILE_SORT_OPTIONS: SortOption<FileSortKey>[] = [
 // Newest first: the order the server sends them in.
 export const DEFAULT_FILE_SORT: SortValue<FileSortKey> = { key: 'uploaded', dir: 'desc' };
 
+// Album pages add the album's own order, which is how the server sends them, and start on it.
+export const ALBUM_FILE_SORT_OPTIONS: SortOption<FileSortKey>[] = [{ value: 'album', label: 'Album order' }, ...FILE_SORT_OPTIONS];
+export const DEFAULT_ALBUM_FILE_SORT: SortValue<FileSortKey> = { key: 'album', dir: 'asc' };
+
 type SortableFile = { filename: string; sizeBytes: number; uploadedAt: string; contentType: string | null };
 
 // Numeric so "file 2" comes before "file 10"; base sensitivity so case and accents don't split names apart.
 const nameCollator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
 
 export function sortFiles<F extends SortableFile>(files: F[], { key, dir }: SortValue<FileSortKey>): F[] {
-	// Grouping keeps upload order inside each group; groupByCategory does the rest.
-	if (key === 'type') return files;
+	// Grouping keeps the list's own order inside each group; groupByCategory does the rest.
+	// Album order is the order the files came in.
+	if (key === 'type' || key === 'album') return files;
 	const sign = dir === 'asc' ? 1 : -1;
 	return [...files].sort((a, b) => {
 		if (key === 'name') return sign * nameCollator.compare(a.filename, b.filename);

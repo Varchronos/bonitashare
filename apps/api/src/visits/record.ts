@@ -10,7 +10,7 @@ type Executor = Db | Parameters<Parameters<Db["transaction"]>[0]>[0];
 // down), that isn't their own (those are under their uploads). The same rules GET /visits reads back with.
 export const fileVisibleToVisitor = (userId: string) =>
     and(
-        eq(files.isPublic, true),
+        eq(files.visibility, "public"),
         eq(files.fileStatus, "uploaded"),
         sql`${files.ownerId} IS DISTINCT FROM ${userId}`,
         or(isNull(files.expiresAt), gt(files.expiresAt, sql`now()`)),

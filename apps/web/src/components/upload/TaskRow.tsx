@@ -4,21 +4,13 @@ import { useUploadStore, type UploadTask } from '../../store/file-store';
 import { pauseUpload, resumeUpload, cancelUpload, canRetry, shareIdFor, thumbnailPollDelays, watchThumbnail } from '../../lib/upload-task';
 import { TrashIcon, CheckIcon, PauseIcon, PlayIcon, RetryIcon } from './icons';
 import FileThumb from './FileThumb';
+import CopyLinkButton from '../CopyLinkButton';
 import ShareLinks from './ShareLinks';
 import { useDeleteFile } from './useDeleteFile';
 
 function linkFor(task: UploadTask) {
 	const id = shareIdFor(task);
 	return id ? `${window.location.origin}/f/${id}` : null;
-}
-
-export async function copyLink(url: string) {
-	try {
-		await navigator.clipboard.writeText(url);
-	} catch {
-		// Clipboard access can be denied (permissions, insecure context) —
-		// the link is still shown and selectable, so this is non-fatal.
-	}
 }
 
 export default function TaskRow({ id }: { id: string }) {
@@ -93,7 +85,7 @@ export default function TaskRow({ id }: { id: string }) {
 				{/* M3 linear progress: a 4px indicator on a tonal track. */}
 				<div className="h-1 overflow-hidden rounded-full bg-secondary-container">
 					<div
-						className={`h-full rounded-full transition-[width] duration-100 ${isError ? 'bg-error' : isDone ? 'bg-success' : 'bg-primary'}`}
+						className={`h-full rounded-full transition-[width] duration-100 ${isError ? 'bg-error-fill' : isDone ? 'bg-success' : 'bg-primary'}`}
 						style={{ width: `${isError && !interrupted ? 100 : pct}%` }}
 					/>
 				</div>
@@ -134,9 +126,7 @@ export default function TaskRow({ id }: { id: string }) {
 							{link}
 						</a>
 						<div className="flex flex-wrap items-center gap-1">
-							<button type="button" className="btn btn-tonal btn-sm" onClick={() => copyLink(link)}>
-								Copy
-							</button>
+							<CopyLinkButton link={link} />
 							<ShareLinks link={link} />
 						</div>
 					</>

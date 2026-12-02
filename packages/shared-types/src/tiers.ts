@@ -12,6 +12,8 @@ export type TierEntitlements = {
     maxExpirySeconds: number | null;
     customExpiry: boolean;
     videoRenditions: number[];
+    // Files per album. Anonymous users can't make albums; it's set for every tier so it can vary later.
+    maxAlbumFiles: number;
 }
 
 export const TIER_LIMITS = {
@@ -22,6 +24,7 @@ export const TIER_LIMITS = {
         maxExpirySeconds: 30 * DAY,  // fixed, not user-selectable
         customExpiry: false,
         videoRenditions: [],
+        maxAlbumFiles: 500,
     },
     free: {
         weeklyUploadBytes: 20 * GB,
@@ -30,6 +33,7 @@ export const TIER_LIMITS = {
         maxExpirySeconds: 90 * DAY,
         customExpiry: true,
         videoRenditions: [720],
+        maxAlbumFiles: 500,
     },
     pro: {
         weeklyUploadBytes: 150 * GB,
@@ -38,6 +42,7 @@ export const TIER_LIMITS = {
         maxExpirySeconds: null,      // never
         customExpiry: true,
         videoRenditions: [480, 720, 1080],
+        maxAlbumFiles: 500,
     },
 } as const satisfies Record<Tier, TierEntitlements>
 

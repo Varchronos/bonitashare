@@ -55,7 +55,7 @@ async function findServableFile(req: FastifyRequest<{ Params: { id: string } }>,
     const isOwner = !!file && req.userId !== null && file.ownerId === req.userId;
 
     // Same 404 for missing/private/unowned — don't reveal that a private file exists.
-    if (!file || file.fileStatus !== 'uploaded' || (!file.isPublic && !isOwner)) {
+    if (!file || file.fileStatus !== 'uploaded' || (file.visibility !== 'public' && !isOwner)) {
         reply.code(404);
         return { file: null, failure: { data: null, error: { message: 'File not found', code: 'FILE_NOT_FOUND' } } } as const;
     }
