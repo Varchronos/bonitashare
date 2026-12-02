@@ -117,7 +117,7 @@ export default function FileUpload({
 							</svg>
 						</div>
 						<p className="text-base font-medium text-on-surface">Drag &amp; drop files here</p>
-						<p className="text-sm">or click to browse — uploads start right away</p>
+						<p className="text-sm">or click to browse. uploads start right away</p>
 						<input
 							ref={inputRef}
 							type="file"

@@ -1,4 +1,4 @@
-import { copyLink } from './TaskRow';
+import { copyLink } from '../CopyLinkButton';
 import whatsapp from '../../assets/whatsapp.png';
 import telegram from '../../assets/telegram.png';
 import discord from '../../assets/discord.png';

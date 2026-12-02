@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { formatBytes, type UserFile } from '@bonitashare/shared-types';
-import { copyLink } from './TaskRow';
+import CopyLinkButton from '../CopyLinkButton';
 import { CloseIcon, GridIcon, ListIcon, SearchIcon, TrashIcon } from './icons';
 import FileThumb from './FileThumb';
 import ShareLinks from './ShareLinks';
@@ -278,9 +278,7 @@ function FileRow({ file, origin, view, selecting = false, selected = false, canS
 				</div>
 				{!selecting && (
 					<div className="flex shrink-0 items-center gap-1">
-						<button type="button" className="btn btn-tonal btn-sm" onClick={() => copyLink(link)}>
-							Copy
-						</button>
+						<CopyLinkButton link={link} />
 						<span className="hidden sm:contents">
 							<ShareLinks link={link} />
 						</span>
@@ -323,9 +321,7 @@ function FileRow({ file, origin, view, selecting = false, selected = false, canS
 							{link}
 						</a>
 						<div className="flex flex-wrap items-center gap-1">
-							<button type="button" className="btn btn-tonal btn-sm" onClick={() => copyLink(link)}>
-								Copy
-							</button>
+							<CopyLinkButton link={link} />
 							<ShareLinks link={link} />
 						</div>
 					</>
