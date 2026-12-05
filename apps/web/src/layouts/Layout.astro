@@ -1,5 +1,6 @@
 ---
 import Navbar from '../components/Navbar.astro';
+import Footer from '../components/Footer.astro';
 import '../styles/global.css';
 
 interface Props {
@@ -73,10 +74,12 @@ const fullTitle = title ? `${title} · bonitashare` : 'bonitashare';
 			)
 		}
 	</head>
-	<body>
+	<!-- A column at least the window's height, so the footer sits at the bottom of short pages. -->
+	<body class="flex min-h-dvh flex-col">
 		<Navbar />
-		<main>
+		<main class="flex-1">
 			<slot />
 		</main>
+		<Footer />
 	</body>
 </html>

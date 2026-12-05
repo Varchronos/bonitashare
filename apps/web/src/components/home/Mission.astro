@@ -1,0 +1,226 @@
+---
+import { TIER_LIMITS, formatBytes } from "@bonitashare/shared-types";
+import checkIcon from "../../assets/checkmark.svg?raw";
+
+// The home page's mission section: what bonitashare won't do to you, and how it stays free. Every claim
+// here has to stay true of the code: no analytics or ad scripts, cookies only for the session, and
+// Turnstile (Cloudflare) as the one outside script, on the sign-up form only.
+//
+// The demos run on the same data-steps system as Features.astro (see src/lib/demo-steps.ts).
+const guest = TIER_LIMITS.anonymous;
+const free = TIER_LIMITS.free;
+// How much of a free account's limit a guest gets, for the bars that grow on signing up.
+const fileShare = guest.maxFileBytes / free.maxFileBytes;
+const weekShare = guest.weeklyUploadBytes / free.weeklyUploadBytes;
+---
+
+<section class="mt-16 border-t-2 border-dashed border-outline-variant pt-16 max-[800px]:mt-12 max-[800px]:pt-12">
+	<h2 class="mb-2 text-headline">Bonitashare Mission</h2>
+	<p class="mb-12 max-w-2xl text-on-surface-variant max-[800px]:mb-8">
+		Sharing a file should take one step: drop it in, send the link. No hoops for you, none for the person on the
+		other end, and nothing about either of you sold off on the side.
+	</p>
+
+	<!-- One idea per row: text on one side, its demo on the other, swapping sides each row. On phones the
+	     text comes first and the demo sits under it. -->
+	<div class="flex flex-col gap-16 max-[800px]:gap-12">
+		<!-- No extra steps: the usual hoops get struck off one by one, leaving one download button. -->
+		<article class="grid grid-cols-2 items-center gap-12 max-[800px]:grid-cols-1 max-[800px]:gap-6">
+			<div
+				data-demo
+				data-steps="700,600,600,600,600,900,2600"
+				aria-hidden="true"
+				class="group grid h-60 items-center rounded-2xl bg-surface-container py-6 px-[max(1.5rem,calc(50%-12rem))] transition-opacity duration-300 data-fading:opacity-0 data-reset:**:transition-none"
+			>
+				<ul class="col-start-1 row-start-1 flex flex-col gap-2 text-xs text-on-surface-variant transition duration-300 group-data-s5:-translate-y-2 group-data-s5:opacity-0">
+					<li class="transition-opacity duration-300 group-data-s1:opacity-40">
+						<span class="relative">
+							Make an account to download
+							<span class="absolute inset-x-0 top-1/2 h-px origin-left scale-x-0 bg-error transition-[scale] duration-300 group-data-s1:scale-x-100" />
+						</span>
+					</li>
+					<li class="transition-opacity duration-300 group-data-s2:opacity-40">
+						<span class="relative">
+							Fill form to upload file
+							<span class="absolute inset-x-0 top-1/2 h-px origin-left scale-x-0 bg-error transition-[scale] duration-300 group-data-s2:scale-x-100" />
+						</span>
+					</li>
+					<li class="transition-opacity duration-300 group-data-s3:opacity-40">
+						<span class="relative">
+							Click popup for each upload
+							<span class="absolute inset-x-0 top-1/2 h-px origin-left scale-x-0 bg-error transition-[scale] duration-300 group-data-s3:scale-x-100" />
+						</span>
+					</li>
+					<li class="transition-opacity duration-300 group-data-s4:opacity-40">
+						<span class="relative">
+							Find the real download button
+							<span class="absolute inset-x-0 top-1/2 h-px origin-left scale-x-0 bg-error transition-[scale] duration-300 group-data-s4:scale-x-100" />
+						</span>
+					</li>
+				</ul>
+				<!-- What's left: the file and one button. -->
+				<div class="col-start-1 row-start-1 flex translate-y-2 flex-col gap-3 rounded-lg bg-surface p-3 opacity-0 shadow-sm transition duration-300 group-data-s5:translate-y-0 group-data-s5:opacity-100">
+					<div class="min-w-0">
+						<p class="truncate text-sm font-medium">trip-to-goa.mp4</p>
+						<p class="text-xs text-on-surface-variant">1.8 GB</p>
+					</div>
+					<span class="grid h-8 place-items-center rounded-full bg-primary text-xs font-medium text-on-primary transition-colors duration-300 group-data-s6:bg-success">
+						<span class="col-start-1 row-start-1 transition-opacity duration-200 group-data-s6:opacity-0">Download</span>
+						<span class="col-start-1 row-start-1 flex items-center gap-1 opacity-0 transition-opacity duration-200 group-data-s6:opacity-100 [&>svg]:size-3.5">
+							<Fragment set:html={checkIcon} /> Download started
+						</span>
+					</span>
+				</div>
+			</div>
+			<div class="order-first max-w-md max-[800px]:max-w-none">
+				<h3 class="mb-3 text-title">No extra steps</h3>
+				<p class="leading-relaxed text-on-surface-variant">
+					No sign-up wall before you upload. No "enter your email to download", no countdown timers and no
+					fake download buttons for whoever opens your link. They click it and get the file.
+				</p>
+			</div>
+		</article>
+
+		<!-- Your data stays here: a network panel for a share page, every request going to bonitashare. -->
+		<article class="grid grid-cols-2 items-center gap-12 max-[800px]:grid-cols-1 max-[800px]:gap-6">
+			<div
+				data-demo
+				data-steps="500,450,450,450,700,2800"
+				aria-hidden="true"
+				class="group flex h-60 flex-col justify-center gap-2 rounded-2xl bg-surface-container py-6 px-[max(1.5rem,calc(50%-12rem))] transition-opacity duration-300 data-fading:opacity-0 data-reset:**:transition-none"
+			>
+				<div class="rounded-lg bg-surface p-2 text-[11px] shadow-sm">
+					<p class="mb-1 flex justify-between px-1 font-medium text-on-surface-variant">
+						<span>Requests</span><span>Goes to</span>
+					</p>
+					<p class="flex translate-x-2 items-center gap-2 rounded px-1 py-0.5 opacity-0 transition duration-300 group-data-s1:translate-x-0 group-data-s1:opacity-100">
+						<span class="size-1.5 shrink-0 rounded-full bg-success" />
+						<span class="min-w-0 flex-1 truncate">f/x7Kq2</span>
+						<span class="text-on-surface-variant">bonitashare</span>
+					</p>
+					<p class="flex translate-x-2 items-center gap-2 rounded px-1 py-0.5 opacity-0 transition duration-300 group-data-s2:translate-x-0 group-data-s2:opacity-100">
+						<span class="size-1.5 shrink-0 rounded-full bg-success" />
+						<span class="min-w-0 flex-1 truncate">trip-to-goa.mp4</span>
+						<span class="text-on-surface-variant">bonitashare</span>
+					</p>
+					<p class="flex translate-x-2 items-center gap-2 rounded px-1 py-0.5 opacity-0 transition duration-300 group-data-s3:translate-x-0 group-data-s3:opacity-100">
+						<span class="size-1.5 shrink-0 rounded-full bg-success" />
+						<span class="min-w-0 flex-1 truncate">thumbnail.jpg</span>
+						<span class="text-on-surface-variant">bonitashare</span>
+					</p>
+				</div>
+				<div class="flex flex-wrap gap-1.5 text-[11px] font-medium">
+					<span class="translate-y-1 rounded-full bg-success-container px-2 py-0.5 text-on-success-container opacity-0 transition duration-300 group-data-s4:translate-y-0 group-data-s4:opacity-100">
+						0 trackers or ads
+					</span>
+					<span class="translate-y-1 rounded-full bg-secondary-container px-2 py-0.5 text-on-secondary-container opacity-0 transition duration-300 group-data-s5:translate-y-0 group-data-s5:opacity-100">
+						Cookies: just your session
+					</span>
+				</div>
+			</div>
+			<div class="max-[800px]:order-first max-w-md max-[800px]:max-w-none">
+				<h3 class="mb-3 text-title">Your data stays here</h3>
+				<p class="leading-relaxed text-on-surface-variant">
+					No ads, no trackers, no analytics scripts and no third-party cookies. Our only cookie keeps you signed
+					in, or keeps your guest uploads yours. The one outside script is Cloudflare's bot check, and only on
+					the sign-up form.
+				</p>
+			</div>
+		</article>
+
+		<!-- Free, account or not: flipping guest to account grows the limits; the price stays the same. -->
+		<article class="grid grid-cols-2 items-center gap-12 max-[800px]:grid-cols-1 max-[800px]:gap-6">
+			<div
+				data-demo
+				data-steps="1100,500,2800"
+				aria-hidden="true"
+				class="group flex h-60 flex-col justify-center gap-3 rounded-2xl bg-surface-container py-6 px-[max(1.5rem,calc(50%-12rem))] transition-opacity duration-300 data-fading:opacity-0 data-reset:**:transition-none"
+			>
+				<div class="relative grid grid-cols-2 rounded-full bg-surface p-0.5 text-[11px] font-medium shadow-sm">
+					<span class="absolute inset-y-0.5 left-0.5 w-[calc(50%-2px)] rounded-full bg-secondary-container transition-transform duration-300 group-data-s1:translate-x-full" />
+					<span class="relative py-1 text-center">Guest</span>
+					<span class="relative py-1 text-center">Free account</span>
+				</div>
+				<div class="flex flex-col gap-2 text-[11px]">
+					<div>
+						<p class="mb-1 flex justify-between">
+							<span class="text-on-surface-variant">Per file</span>
+							<span class="grid text-right font-medium">
+								<span class="col-start-1 row-start-1 transition-opacity duration-300 group-data-s2:opacity-0">{formatBytes(guest.maxFileBytes)}</span>
+								<span class="col-start-1 row-start-1 opacity-0 transition-opacity duration-300 group-data-s2:opacity-100">{formatBytes(free.maxFileBytes)}</span>
+							</span>
+						</p>
+						<div class="h-1.5 overflow-hidden rounded-full bg-surface">
+							<div class="h-full origin-left scale-x-(--from) rounded-full bg-primary transition-[scale] duration-700 ease-out group-data-s2:scale-x-100" style={`--from: ${fileShare}`} />
+						</div>
+					</div>
+					<div>
+						<p class="mb-1 flex justify-between">
+							<span class="text-on-surface-variant">Per week</span>
+							<span class="grid text-right font-medium">
+								<span class="col-start-1 row-start-1 transition-opacity duration-300 group-data-s2:opacity-0">{formatBytes(guest.weeklyUploadBytes)}</span>
+								<span class="col-start-1 row-start-1 opacity-0 transition-opacity duration-300 group-data-s2:opacity-100">{formatBytes(free.weeklyUploadBytes)}</span>
+							</span>
+						</p>
+						<div class="h-1.5 overflow-hidden rounded-full bg-surface">
+							<div class="h-full origin-left scale-x-(--from) rounded-full bg-primary transition-[scale] duration-700 ease-out group-data-s2:scale-x-100" style={`--from: ${weekShare}`} />
+						</div>
+					</div>
+					<!-- The point of the demo: this line doesn't change. -->
+					<p class="flex justify-between">
+						<span class="text-on-surface-variant">Price</span>
+						<span class="font-medium text-success">Free</span>
+					</p>
+				</div>
+			</div>
+			<div class="order-first max-w-md max-[800px]:max-w-none">
+				<h3 class="mb-3 text-title">Free, account or not</h3>
+				<p class="mb-3 leading-relaxed text-on-surface-variant">
+					Everything here is free. Signing up just raises your limits, from {formatBytes(guest.maxFileBytes)} to {
+						formatBytes(free.maxFileBytes)
+					} per file and from {formatBytes(guest.weeklyUploadBytes)} to {formatBytes(free.weeklyUploadBytes)} a week.
+				</p>
+				<p class="leading-relaxed text-on-surface-variant">
+					It costs you nothing either: a name, an email and a password. Your email is only used for sign-in
+					codes, and you can delete your account and everything in it whenever you like.
+				</p>
+			</div>
+		</article>
+	</div>
+
+	<div class="mt-16 flex items-center gap-6 rounded-xl bg-secondary-container max-[800px]:mt-12 p-6 text-on-secondary-container max-[800px]:flex-col max-[800px]:items-stretch">
+		<div class="flex-1">
+			<h3 class="mb-2 text-base font-medium">How it stays free</h3>
+			<p class="max-w-3xl text-sm leading-relaxed">
+				bonitashare has no investors and no ads to answer to. Storage and servers are paid for by Pro plans, once
+				they launch, and until those cover the bills, out of the pocket of the person who built it. It stays free
+				for as long as one of the two keeps paying for it.
+			</p>
+		</div>
+		<!-- Who pays the bills: the owner today, Pro plans taking over most of it once they launch. -->
+		<div
+			data-demo
+			data-steps="500,2600,3000"
+			aria-hidden="true"
+			class="group w-80 shrink-0 rounded-lg bg-surface p-4 text-on-surface transition-opacity duration-300 data-fading:opacity-0 data-reset:**:transition-none max-[800px]:w-auto"
+		>
+			<p class="mb-2 text-xs font-medium">Who pays for the servers</p>
+			<div class="flex h-3 overflow-hidden rounded-full bg-surface-container-high">
+				<div class="w-0 bg-primary transition-[width] duration-700 ease-out group-data-s1:w-full group-data-s2:w-[35%]" />
+				<div class="w-0 bg-success transition-[width] duration-700 ease-out group-data-s2:w-[65%]" />
+			</div>
+			<div class="mt-2 flex gap-4 text-[11px] text-on-surface-variant">
+				<span class="flex items-center gap-1.5"><span class="size-2 rounded-full bg-primary" />The owner</span>
+				<span class="flex items-center gap-1.5"><span class="size-2 rounded-full bg-success" />Pro plans</span>
+			</div>
+			<p class="mt-3 grid text-xs">
+				<span class="col-start-1 row-start-1 opacity-0 transition-opacity duration-300 group-data-s1:opacity-100 group-data-s2:opacity-0">Today: the dev covers it all</span>
+				<span class="col-start-1 row-start-1 opacity-0 transition-opacity duration-300 group-data-s2:opacity-100">Once Pro launches: they & dev carry the load</span>
+			</p>
+		</div>
+	</div>
+</section>
+
+<script>
+	import "../../lib/demo-steps";
+</script>

@@ -2,6 +2,8 @@
 import Layout from "../layouts/Layout.astro";
 import FileUpload from "../components/upload/FileUpload";
 import RecentlyViewed from "../components/RecentlyViewed";
+import Mission from "../components/home/Mission.astro";
+import Features from "../components/home/Features.astro";
 import { getSession } from "../lib/session";
 import { getUsage } from "../lib/usage";
 import { getFiles } from "../lib/files";
@@ -17,20 +19,6 @@ const [usage, files, account] = await Promise.all([getUsage(cookie), getFiles(co
 const signedIn = Boolean(account?.email);
 const visits = signedIn ? await getVisits(cookie) : null;
 
-const features = [
-	{
-		title: "Drag, drop, done",
-		body: "Upload any file straight from your browser — no install, no fuss.",
-	},
-	{
-		title: "No account needed",
-		body: "Start sharing right away. Sign up later to keep your files organised.",
-	},
-	{
-		title: "Share with a link",
-		body: "Every upload gets a link you can send to anyone.",
-	},
-];
 ---
 
 <Layout>
@@ -57,15 +45,7 @@ const features = [
 			</div>
 		</section>
 
-		<section class="mt-20 grid grid-cols-3 gap-4 max-[800px]:mt-12 max-[800px]:grid-cols-1">
-			{
-				features.map((f) => (
-					<article class="card p-6">
-						<h3 class="mb-2 text-base font-medium">{f.title}</h3>
-						<p class="text-sm leading-relaxed text-on-surface-variant">{f.body}</p>
-					</article>
-				))
-			}
-		</section>
+		<Mission />
+		<Features />
 	</div>
 </Layout>
