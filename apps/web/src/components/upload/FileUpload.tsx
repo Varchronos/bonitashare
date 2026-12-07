@@ -9,19 +9,22 @@ import TierInfo from './TierInfo';
 import UsageMeter from './UsageMeter';
 import UserFiles from './UserFiles';
 import AlbumUploadFlow from './AlbumUploadFlow';
-import { AlbumIcon } from './icons';
+import CreateAlbumButton from '../album/CreateAlbumButton';
 
 // `files` is the first page of the user's finished uploads; the list is shown only when it's passed.
 // Null means the page tried and the API failed. `filesLimit` cuts the list short with a link to the
-// upload page for the rest (the homepage's recent uploads).
+// upload page for the rest (the homepage's recent uploads). `showEmptyState` shows a placeholder when there
+// are no files yet, instead of nothing.
 export default function FileUpload({
 	usage,
 	files,
 	filesLimit,
+	showEmptyState,
 }: {
 	usage: Usage | null;
 	files?: FilePage | null;
 	filesLimit?: number;
+	showEmptyState?: boolean;
 }) {
 	const inputRef = useRef<HTMLInputElement>(null);
 	// Shown only if the incomplete-uploads request is still out after a moment, so a fast one doesn't flash it.
@@ -135,10 +138,7 @@ export default function FileUpload({
 							<a className="btn btn-text" href="/albums">
 								Your albums
 							</a>
-							<button type="button" className="btn btn-tonal" onClick={() => setAlbumFlow({ files: [] })}>
-								<AlbumIcon size={18} />
-								Create album
-							</button>
+							<CreateAlbumButton onClick={() => setAlbumFlow({ files: [] })} />
 						</div>
 					)}
 				</div>
@@ -172,7 +172,12 @@ export default function FileUpload({
 			)}
 			<TaskList />
 			{files !== undefined && (
-				<UserFiles initial={files} limit={filesLimit} maxAlbumFiles={canMakeAlbums ? TIER_LIMITS[tier].maxAlbumFiles : undefined} />
+				<UserFiles
+					initial={files}
+					limit={filesLimit}
+					maxAlbumFiles={canMakeAlbums ? TIER_LIMITS[tier].maxAlbumFiles : undefined}
+					showEmptyState={showEmptyState}
+				/>
 			)}
 		</div>
 	);

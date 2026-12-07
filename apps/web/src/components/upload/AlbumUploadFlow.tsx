@@ -190,7 +190,7 @@ export function PickStep({ count, maxAlbumFiles, onBack, onCreateNew, onPick }: 
 	return (
 		<div className="flex flex-col gap-4">
 			<div className="flex flex-wrap items-center gap-3">
-				<label className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-full bg-surface-container px-4 text-on-surface-variant focus-within:outline-2 focus-within:outline-primary">
+				<label className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-full bg-surface-container px-4 text-on-surface-variant focus-within:outline-0 focus-within:outline-primary">
 					<SearchIcon />
 					<input
 						type="search"

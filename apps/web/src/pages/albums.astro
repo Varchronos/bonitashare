@@ -3,6 +3,8 @@ import Layout from '../layouts/Layout.astro';
 import { getSession } from '../lib/session';
 import { getAlbums } from '../lib/albums';
 import AlbumShare from '../components/album/AlbumShare';
+import NewAlbum from '../components/album/NewAlbum';
+import stackIcon from '../assets/stackoverflow.svg?raw';
 
 // A minimal list of the signed-in user's albums, for checking album data while the real pages are built.
 // Only the first page: the API pages by 30.
@@ -21,9 +23,14 @@ const formatDate = (iso: string) => new Date(iso).toLocaleString('en-GB', { date
 			page === null ? (
 				<p class="text-error">Couldn't load your albums. Try again in a moment.</p>
 			) : page.albums.length === 0 ? (
-				<p class="text-on-surface-variant">
-					No albums yet. Make one from the <a class="text-primary underline" href="/upload">upload page</a>.
-				</p>
+				<div class="flex flex-col items-center gap-3 px-6 py-12 text-center">
+					<span aria-hidden="true" class="text-on-surface-variant [&>svg]:size-12" set:html={stackIcon} />
+					<h2 class="text-base font-medium">No albums yet</h2>
+					<p class="max-w-sm text-sm leading-relaxed text-on-surface-variant">
+						Albums put several files behind one link. Make one here, then add files to it from the upload page.
+					</p>
+					<div class="mt-2"><NewAlbum client:visible /></div>
+				</div>
 			) : (
 				<ul class="grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-3 lg:grid-cols-4">
 					{page.albums.map((album) => (
